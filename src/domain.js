@@ -1,0 +1,95 @@
+export const categories = ['Food', 'Travel', 'Petrol', 'Shopping', 'Bills & Subscriptions', 'Entertainment', 'Groceries', 'Uncategorized'];
+export const defaults = { monthlyBudget: 0, categoryBudgets: {}, baseBalance: 0, lastCalibratedDate: '', recurringTemplates: [] };
+const builtin = [
+  ['Groceries', 'BLINKIT|ZEPTO|INSTAMART|BIGBASKET|DMART|RELIANCE SMART|SUPERMARKET'],
+  ['Food', 'SWIGGY|ZOMATO|DOMINOS|KFC|MCDONALDS|BURGER KING|STARBUCKS|CAFE|RESTAURANT|BAKERY|CANTEEN|EATCLUB|BOX8'],
+  ['Petrol', 'HPCL|BPCL|IOCL|SHELL|NAYARA|PETROL|FUEL|SERVICE STATION|INDIAN OIL|BHARAT PETROLEUM|HINDUSTAN PETROLEUM'],
+  ['Travel', 'UBER|OLA|RAPIDO|NAMMA YATRI|IRCTC|BMTC|BMRCL|METRO|REDBUS|KSRTC|MAKEMYTRIP|INDIGO|FASTAG'],
+  ['Entertainment', 'BOOKMYSHOW|PVR|INOX|NETFLIX|SPOTIFY|YOUTUBE|APPLE|PRIME'],
+  ['Shopping', 'AMAZON|FLIPKART|MYNTRA|AJIO|DECATHLON'],
+  ['Bills & Subscriptions', 'AIRTEL|JIO|VI|BESCOM|ACT FIBRENET']
+];
+export const normalize = value => String(value ?? '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}@]+/gu, ' ').trim();
+export const round = n => Math.round(n * 100) / 100;
+export const indiaDate = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date).filter(part => part.type !== 'literal').reduce((obj, part) => ({ ...obj, [part.type]: part.value }), {});
+export const today = (date = new Date()) => {
+  const { year, month, day } = indiaDate(date);
+  return [year, month, day].join('-');
+};
+export function merchantName(raw) {
+  const clean = String(raw).replace(/[\w.+-]+@[\w.-]+/g, '').replace(/\b[A-Z]{4}0[A-Z0-9]{6}\b/gi, '')
+    .replace(/(\w)-(?=\d{6,})|(\d)-(?=[A-Za-z])/g, (_, word, digit) => (word || digit) + '/').split(/[\/|]+|\s+-\s+/)
+    .map(part => part.replace(/\b\d{6,}\b/g, '').replace(/^\s*(?:UPI|IMPS|NEFT|RTGS)(?:\s+|[-:]+|$)/i, '').trim())
+    .filter(part => part && !/^(?:p2[am]|dr|cr|upi|imps|neft|rtgs|payment|paid|transfer|\d+|[-\s]+)$/i.test(part));
+  return (clean[0] || 'Unknown merchant').replace(/\b[A-Z]{2,}\b/g, word => word[0] + word.slice(1).toLowerCase());
+}
+export function categorize(raw, rules) {
+  const normalized = ' ' + normalize(raw) + ' ';
+  const matches = word => normalize(word) && normalized.includes(' ' + normalize(word) + ' ');
+  const rule = rules.find(row => matches(row.keyword));
+  const match = builtin.find(([, words]) => words.split('|').some(matches));
+  return { category: rule?.category || match?.[0] || 'Uncategorized', merchant: rule?.cleanMerchantName || merchantName(raw) };
+}
+export function fingerprint(row) {
+  // The canonical tuple avoids collisions from short integer hashes.
+  return JSON.stringify([row.date, round(row.amount), normalize(row.rawNarration), row.type === 'self_transfer' ? '' : row.type]);
+}
+export const spend = row => row.type === 'debit' ? (row.myShareAmount ?? row.amount) : 0;
+export const flow = row => row.type === 'debit' ? -row.amount : row.type === 'credit' ? row.amount : 0;
+export function afterCalibration(row, checkpoint) {
+  if (!checkpoint) return true;
+  const [date, cutoff] = checkpoint.split('|');
+  return row.date > date || (row.date === date && Boolean(cutoff) && row.timestamp > cutoff && row.source !== 'statement');
+}
+export function parseShortcut(line, id, timestamp, rules, dateOverride) {
+  const match = /^([+]?)(\d+(?:\.\d{1,2})?)(?:\/(\d+))?(?:\s+(.*))?$/.exec(String(line).trim());
+  if (!match) throw new Error('Use shorthand such as 150 f lunch or +5000 pocket money.');
+  const [, plus, number, divisor, tail = ''] = match;
+  const aliases = { f:'Food', p:'Petrol', t:'Travel', g:'Groceries', s:'Shopping', b:'Bills & Subscriptions', e:'Entertainment' };
+  const [first, ...rest] = tail.trim().split(/\s+/);
+  const code = first.toLowerCase();
+  const type = plus || code === 'c' ? 'credit' : 'debit';
+  const amount = Number(number);
+  if (!Number.isFinite(amount) || amount <= 0 || (divisor && (Number(divisor) < 2 || !Number.isSafeInteger(Number(divisor)) || type === 'credit'))) throw new Error('Invalid amount or split count.');
+  const alias = Object.prototype.hasOwnProperty.call(aliases, code) ? aliases[code] : '';
+  const note = (alias || code === 'c' ? rest.join(' ') : tail).trim();
+  const classified = categorize(note, rules);
+  const row = { id, timestamp, date: dateOverride || today(new Date(timestamp)), type, amount,
+    myShareAmount: divisor ? round(amount / Number(divisor)) : null, category: alias && type === 'debit' ? alias : classified.category,
+    merchant: note ? classified.merchant : type === 'credit' ? 'Money in' : alias || 'Unknown merchant',
+    rawNarration: note || line, source: 'shortcut', isOutlier: false, isPendingSplit: Boolean(divisor) && round(amount / Number(divisor)) < amount };
+  row.hash = fingerprint(row);
+  return row;
+}
+export function apply(data, operation) {
+  const rows = new Map(data.transactions.map(row => [row.id, row]));
+  let settings = data.settings;
+  let rules = data.rules;
+  if (operation.rule) {
+    const rule = operation.rule;
+    const keyword = normalize(rule.keyword);
+    rules = [rule, ...rules.filter(item => normalize(item.keyword) !== keyword)];
+    for (const row of rows.values()) {
+      if (row.category !== 'Uncategorized') continue;
+      if ((' ' + normalize(row.rawNarration + ' ' + row.merchant) + ' ').includes(' ' + keyword + ' ')) rows.set(row.id, { ...row, category: rule.category, merchant: rule.cleanMerchantName || row.merchant });
+    }
+  }
+  if (operation.removeRule) rules = rules.filter(rule => normalize(rule.keyword) !== normalize(operation.removeRule));
+  const known = new Set([...rows.values()].filter(row => row.source === 'statement').map(row => row.hash));
+  for (const row of operation.rows || []) {
+    if (operation.import && known.has(row.hash)) continue;
+    rows.set(row.id, { ...row });
+    if (row.source === 'statement') known.add(row.hash);
+  }
+  if (operation.settings) settings = { ...settings, ...operation.settings };
+  if (operation.checkpoint && operation.checkpoint.lastCalibratedDate >= (settings.lastCalibratedDate || '')) {
+    settings = { ...settings, ...operation.checkpoint };
+  }
+  for (const credit of operation.newCredits || []) {
+    const matches = [...rows.values()].filter(row => row.isPendingSplit && row.type === 'debit'
+      && row.date <= credit.date && round(row.amount - spend(row)) === credit.amount
+      && normalize(row.merchant) !== 'unknown merchant' && normalize(row.merchant) === normalize(credit.merchant));
+    if (matches.length === 1) rows.set(matches[0].id, { ...matches[0], isPendingSplit: false });
+  }
+  return { transactions: [...rows.values()], rules, settings };
+}

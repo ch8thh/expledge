@@ -1,0 +1,248 @@
+import { useEffect, useRef, useState } from 'react';
+import { X, Trash2, Cloud, UploadCloud } from 'lucide-react';
+import { categories, categorize, fingerprint, normalize, round, today } from './domain.js';
+import { inr } from './finance.js';
+import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
+import { commit, connect, sync } from './store.js';
+
+export function Field({ name, children }) {
+  return <label className="field"><span>{name}</span>{children}</label>;
+}
+export function Category({ value, onChange }) {
+  return <select value={value} onChange={e => onChange(e.target.value)}>{categories.map(name => <option key={name}>{name}</option>)}</select>;
+}
+export function Dialog({ title, close, children }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current.showModal(); }, []);
+  return <dialog ref={ref} onCancel={e => { e.preventDefault(); close(); }}>
+    <div className="dialog-inner"><div className="spread"><h2>{title}</h2><button className="icon-button" aria-label="Close" onClick={close}><X size={20}/></button></div>{children}</div>
+  </dialog>;
+}
+export function TransactionForm({ row, initialType, rules, close }) {
+  const [type, setType] = useState(row?.type || initialType || 'debit');
+  const [merchant, setMerchant] = useState(row?.merchant || '');
+  const [category, setCategory] = useState(row?.category || '');
+  const [split, setSplit] = useState(row?.myShareAmount != null);
+  const [outlier, setOutlier] = useState(row?.isOutlier || false);
+  const [pending, setPending] = useState(row?.isPendingSplit ?? true);
+  const [learn, setLearn] = useState(false);
+  const [error, setError] = useState('');
+  const classified = categorize(merchant, rules);
+  const selected = category || classified.category;
+  function submit(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const amount = round(Number(fields.get('amount')));
+    const myShareAmount = type === 'debit' && split ? round(Number(fields.get('share'))) : null;
+    if (myShareAmount != null && myShareAmount > amount) { setError('Your share must be at most the full amount.'); return; }
+    const result = {
+      id: row?.id || crypto.randomUUID(), timestamp: row?.timestamp || new Date().toISOString(), source: row?.source || 'manual',
+      date: fields.get('date'), type, amount, myShareAmount, category: selected, merchant: merchant.trim() || classified.merchant,
+      rawNarration: row?.source === 'statement' ? row.rawNarration : String(fields.get('note')).trim() || merchant.trim(),
+      isOutlier: type === 'debit' && outlier, isPendingSplit: myShareAmount != null && pending && amount > myShareAmount
+    };
+    result.hash = row?.source === 'statement' ? row.hash : fingerprint(result);
+    const rule = learn && selected !== 'Uncategorized' && normalize(result.merchant)
+      ? { keyword: result.merchant, category: selected, cleanMerchantName: result.merchant } : undefined;
+    commit({ rows: [result], rule, newCredits: !row && type === 'credit' ? [result] : [] });
+    close();
+  }
+  return <Dialog title={row ? 'Edit transaction' : 'New transaction'} close={close}>
+    <form className="stack" onSubmit={submit}>
+      <Field name="Type"><select value={type} onChange={e => setType(e.target.value)}><option value="debit">Debit · money out</option><option value="credit">Credit · money in</option><option value="self_transfer">Self-transfer · ignored</option></select></Field>
+      <div className="field-grid">
+        <Field name="Amount (₹)"><input name="amount" inputMode="decimal" type="number" min=".01" step=".01" required defaultValue={row?.amount}/></Field>
+        <Field name="Date"><input name="date" type="date" max={today()} required defaultValue={row?.date || today()}/></Field>
+      </div>
+      <Field name="Merchant or payee"><input value={merchant} onChange={e => setMerchant(e.target.value)} placeholder="e.g. Zomato" maxLength={180}/></Field>
+      <Field name={row?.source === 'statement' ? 'Bank narration' : 'Note'}><input name="note" defaultValue={row?.rawNarration} readOnly={row?.source === 'statement'} maxLength={600}/></Field>
+      <Field name="Category"><Category value={selected} onChange={setCategory}/></Field>
+      {normalize(merchant) && selected !== 'Uncategorized' && <label className="check"><input type="checkbox" checked={learn} onChange={e => setLearn(e.target.checked)}/>Always categorize {merchant} as {selected}</label>}
+      {type === 'debit' && <>
+        <label className="check"><input type="checkbox" checked={outlier} onChange={e => setOutlier(e.target.checked)}/>One-off expense · exclude from recurring run rate</label>
+        <label className="check"><input type="checkbox" checked={split} onChange={e => setSplit(e.target.checked)}/>Split expense</label>
+        {split && <>
+          <Field name="My actual share (₹)"><input name="share" inputMode="decimal" type="number" min="0" step=".01" required defaultValue={row?.myShareAmount}/></Field>
+          <label className="check"><input type="checkbox" checked={pending} onChange={e => setPending(e.target.checked)}/>Pending settlement</label>
+        </>}
+      </>}
+      {error && <p role="alert" className="danger">{error}</p>}
+      <button className="button primary">Save transaction</button>
+    </form>
+  </Dialog>;
+}
+export function Calibrate({ balance, close }) {
+  return <Dialog title="Recalibrate balance" close={close}>
+    <form className="stack" onSubmit={event => {
+      event.preventDefault();
+      const now = new Date();
+      commit({ settings: { baseBalance: round(Number(new FormData(event.currentTarget).get('balance'))), lastCalibratedDate: today(now) + '|' + now.toISOString() } });
+      close();
+    }}>
+      <p className="muted">Enter your actual bank balance now. Later entries will adjust this balance.</p>
+      <Field name="Actual balance (₹)"><input name="balance" type="number" inputMode="decimal" step=".01" required defaultValue={balance}/></Field>
+      <button className="button primary">Set balance</button>
+    </form>
+  </Dialog>;
+}
+
+export function Settings({ data, trackerKey, status }) {
+  const { settings, rules } = data;
+  const [connection, setConnection] = useState('');
+  const [editRule, setEditRule] = useState(null);
+  return <div className="stack">
+    <form className="card stack" onSubmit={e => {
+      e.preventDefault();
+      setConnection(connect(new FormData(e.currentTarget).get('key')) ? 'Connection saved.' : 'Sync in progress. Try again in a moment.');
+    }}>
+      <div className="spread"><h2>Google Sheets connection</h2><Cloud size={18} className="muted"/></div>
+      <Field name="Tracker key"><input key={trackerKey} name="key" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={trackerKey} required/></Field>
+      <div className="actions"><button className="button primary">Connect</button><button className="button subtle" type="button" onClick={() => sync()}>Sync now</button></div>
+      {(status || connection) && <p role="status" className="muted">{status || connection}</p>}
+    </form>
+    <form key={JSON.stringify([settings.monthlyBudget,settings.categoryBudgets])} className="card stack" onSubmit={e => {
+      e.preventDefault();
+      const fields = new FormData(e.currentTarget);
+      commit({ settings: { monthlyBudget: round(Number(fields.get('monthlyBudget'))), categoryBudgets: Object.fromEntries(categories.map(name => [name, round(Number(fields.get(name)))]).filter(([,value]) => value > 0)) } });
+    }}>
+      <h2>Monthly budgets</h2>
+      <Field name="Overall spend limit (₹)"><input name="monthlyBudget" inputMode="decimal" type="number" min="0" step=".01" defaultValue={settings.monthlyBudget || ''}/></Field>
+      <div className="field-grid">{categories.map(name => <Field name={name + ' (₹)'} key={name}><input name={name} inputMode="decimal" type="number" min="0" step=".01" defaultValue={settings.categoryBudgets[name] || ''}/></Field>)}</div>
+      <button className="button primary">Save budgets</button>
+    </form>
+    <section className="card stack">
+      <h2>Recurring monthly bills</h2>
+      {settings.recurringTemplates.map(item => <div key={item.id} className="spread"><span>{item.name} <small className="muted">· Day {item.day}</small></span><strong>{inr(item.amount)}</strong>
+        <button type="button" className="icon-button" aria-label={'Remove ' + item.name} onClick={() => commit({ settings: { recurringTemplates: settings.recurringTemplates.filter(other => other.id !== item.id) } })}><Trash2 size={16}/></button></div>)}
+      <form className="stack" onSubmit={e => {
+        e.preventDefault();
+        const fields = new FormData(e.currentTarget);
+        const name = String(fields.get('name')).trim();
+        if (!name) return;
+        commit({ settings: { recurringTemplates: [...settings.recurringTemplates, { id: crypto.randomUUID(), name, day: Number(fields.get('day')), amount: round(Number(fields.get('amount'))) }] } });
+        e.currentTarget.reset();
+      }}>
+        <Field name="Merchant name"><input name="name" required placeholder="e.g. Spotify"/></Field>
+        <div className="field-grid">
+          <Field name="Amount (₹)"><input name="amount" inputMode="decimal" type="number" min=".01" step=".01" required/></Field>
+          <Field name="Day of month"><input name="day" inputMode="numeric" type="number" min="1" max="31" required/></Field>
+        </div>
+        <button className="button subtle">Add monthly bill</button>
+      </form>
+    </section>
+    <section className="card stack">
+      <div className="spread"><h2>Categorization rules</h2><button className="text-button" onClick={() => setEditRule({ keyword: '', category: 'Food', cleanMerchantName: '' })}>Add rule</button></div>
+      {!rules.length && <p className="muted">Built-in keywords are active. Add a rule here or from Uncategorized triage.</p>}
+      {rules.map(rule => <div key={rule.keyword} className="spread">
+        <button className="text-button" onClick={() => setEditRule({ ...rule, original: rule.keyword })}>{rule.keyword}</button><span className="muted">{rule.category}</span>
+        <button className="icon-button" aria-label={'Remove ' + rule.keyword} onClick={() => commit({ removeRule: rule.keyword })}><Trash2 size={16}/></button>
+      </div>)}
+    </section>
+    {editRule && <Dialog title="Categorization rule" close={() => setEditRule(null)}>
+      <form className="stack" onSubmit={e => {
+        e.preventDefault();
+        if (!normalize(editRule.keyword)) return;
+        const { original, ...rule } = editRule;
+        commit({ rule });
+        setEditRule(null);
+      }}>
+        <Field name="Keyword"><input value={editRule.keyword} onChange={e => setEditRule({ ...editRule, keyword: e.target.value })} readOnly={Boolean(editRule.original)} required/></Field>
+        <Field name="Category"><Category value={editRule.category} onChange={category => setEditRule({ ...editRule, category })}/></Field>
+        <Field name="Clean merchant name (optional)"><input value={editRule.cleanMerchantName} onChange={e => setEditRule({ ...editRule, cleanMerchantName: e.target.value })}/></Field>
+        <button className="button primary">Save rule</button>
+      </form>
+    </Dialog>}
+  </div>;
+}
+
+const mapperLabels = { date: 'Date', narration: 'Narration', debit: 'Debit / withdrawal', credit: 'Credit / deposit', balance: 'Closing balance' };
+export function Import({ data }) {
+  const [sheets, setSheets] = useState([]);
+  const [sheet, setSheet] = useState(0);
+  const [mapping, setMapping] = useState(null);
+  const [newestFirst, setNewestFirst] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [decisions, setDecisions] = useState({});
+  const [calibrate, setCalibrate] = useState(true);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const matrix = sheets[sheet]?.rows;
+  function configure(rows, line) {
+    const inferred = detect(rows, line);
+    setMapping({ ...inferred, mapping: { date: -1, narration: -1, debit: -1, credit: -1, balance: -1, ...inferred.mapping } });
+    setPreview(null);
+    setDecisions({});
+    setMessage('');
+  }
+  async function pick(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    setBusy(true);
+    setSheets([]);
+    setMapping(null);
+    setPreview(null);
+    try {
+      const result = await readStatement(file);
+      if (!result.length || !result[0].rows.length) throw new Error('This statement is empty.');
+      setSheets(result);
+      setSheet(0);
+      configure(result[0].rows);
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); event.target.value = ''; }
+  }
+  const usedIds = Object.values(decisions).filter(value => value !== 'new' && value !== 'skip');
+  const date = preview?.latest?.date;
+  const canCalibrate = date && Number.isFinite(preview.latest.closing) && date <= today() && date >= (data.settings.lastCalibratedDate || '');
+  function save() {
+    const byId = new Map(data.transactions.map(row => [row.id, row]));
+    const known = new Set(data.transactions.filter(row => row.source === 'statement').map(row => row.hash));
+    const rows = preview.rows.flatMap(({ row }) => {
+      if (decisions[row.id] === 'skip' || known.has(row.hash)) return [];
+      return [mergeStatement(row, byId.get(decisions[row.id]))];
+    });
+    const checkpoint = calibrate && canCalibrate ? { baseBalance: round(preview.latest.closing), lastCalibratedDate: date } : undefined;
+    const newCredits = rows.filter(row => row.type === 'credit' && !byId.has(row.id));
+    if (rows.length || checkpoint) commit({ rows, import: true, checkpoint, newCredits });
+    setPreview(null);
+    setMapping(null);
+    setSheets([]);
+    setMessage(rows.length ? rows.length + ' transactions queued for sync.' : checkpoint ? 'Closing balance queued for sync.' : 'No new transactions to import.');
+  }
+  return <div className="stack">
+    <section className="card stack">
+      <h2>Bank statement</h2><p className="muted">Upload a CSV or XLSX file. The app reads the file on this device.</p>
+      <label className="file-drop"><UploadCloud size={24}/><span>{busy ? 'Reading statement…' : 'Choose statement'}</span><input type="file" accept=".xlsx,.csv" onChange={pick} disabled={busy}/></label>
+      {message && <p role="status">{message}</p>}
+    </section>
+    {matrix?.length > 0 && mapping && !preview && <section className="card stack">
+      <h2>Map statement columns</h2>
+      {sheets.length > 1 && <Field name="Worksheet"><select value={sheet} onChange={e => { const index = Number(e.target.value); setSheet(index); configure(sheets[index].rows); }}>
+        {sheets.map((item,index) => <option value={index} key={item.name}>{item.name}</option>)}</select></Field>}
+      <Field name="Header row"><select value={mapping.line} onChange={e => configure(matrix, Number(e.target.value))}>
+        {matrix.slice(0, 100).map((row, index) => <option value={index} key={index}>{index + 1} · {row.slice(0,3).join(' / ').slice(0,85)}</option>)}</select></Field>
+      {mapping.bank && <p className="muted">{mapping.bank} format detected</p>}
+      {Object.entries(mapperLabels).map(([key, name]) => <Field key={key} name={name}><select value={mapping.mapping[key]} onChange={e => setMapping({ ...mapping, mapping: { ...mapping.mapping, [key]: Number(e.target.value) } })}>
+        <option value={-1}>Unmapped</option>{matrix[mapping.line]?.map((label,index) => <option key={index} value={index}>{String(label || 'Column ' + (index + 1))}</option>)}</select></Field>)}
+      <label className="check"><input type="checkbox" checked={newestFirst} onChange={e => setNewestFirst(e.target.checked)}/>Newest transactions appear first in this statement</label>
+      <button className="button primary" onClick={() => {
+        try { setPreview(prepareImport(matrix, mapping.line, mapping.mapping, data, newestFirst)); setDecisions({}); setMessage(''); }
+        catch (error) { setMessage(error.message); }
+      }}>Review import</button>
+    </section>}
+    {preview && <section className="card stack">
+      <h2>Review import</h2>
+      <p className="muted">{preview.rows.length} new · {preview.duplicates} duplicates · {preview.invalid} unreadable rows</p>
+      {canCalibrate && <label className="check"><input type="checkbox" checked={calibrate} onChange={e => setCalibrate(e.target.checked)}/>Set closing balance to {inr(preview.latest.closing)} as of {date}</label>}
+      {preview.rows.filter(item => item.candidates.length).map(({ row, candidates }) => <div className="match stack tight" key={row.id}>
+        <strong>{row.merchant} · {inr(row.amount)}</strong><span className="muted">{row.date} · Possible duplicate</span>
+        <Field name="Reconcile"><select value={decisions[row.id] || ''} onChange={e => setDecisions({ ...decisions, [row.id]: e.target.value })}>
+          <option value="">Choose an action</option><option value="new">Keep both</option><option value="skip">Skip statement row</option>
+          {candidates.map(candidate => <option disabled={usedIds.includes(candidate.id) && decisions[row.id] !== candidate.id} value={candidate.id} key={candidate.id}>
+            Merge with {candidate.merchant} · {inr(candidate.amount)} · {candidate.date}
+          </option>)}</select></Field>
+      </div>)}
+      <div className="actions"><button className="button subtle" onClick={() => setPreview(null)}>Back</button>
+        <button className="button primary" onClick={save} disabled={preview.rows.some(item => item.candidates.length && !decisions[item.row.id])}>Import statement</button></div>
+    </section>}
+  </div>;
+}
