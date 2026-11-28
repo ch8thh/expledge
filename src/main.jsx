@@ -4,7 +4,7 @@ import { ChartNoAxesColumnIncreasing, Plus, Cloud, LayoutDashboard, List, Settin
 import { metrics, monthName } from './finance.js';
 import { useLedger } from './store.js';
 import { Dashboard, Transactions } from './views.jsx';
-import { Calibrate, Import, Settings, TransactionForm } from './forms.jsx';
+import { Import, Settings, TransactionForm } from './forms.jsx';
 import './style.css';
 
 const Analytics = lazy(() => import('./analytics.jsx'));
@@ -21,7 +21,6 @@ function App() {
   const [tab, setTab] = useState('dashboard');
   const [filter, setFilter] = useState('all');
   const [editor, setEditor] = useState(null);
-  const [calibrate, setCalibrate] = useState(false);
   const { data, key, pending, status } = useLedger();
   const m = metrics(data);
   const uncategorized = data.transactions.filter(row => row.category === 'Uncategorized').length;
@@ -38,15 +37,15 @@ function App() {
     </div></header>
     <main className="layout" id="main">
       <div className="page-title"><div><h1>{tabs.find(([id]) => id === tab)[2]}</h1>{['dashboard','analytics'].includes(tab) && <p>{monthName(m.month)}</p>}</div><button className="button primary add-transaction" aria-label="Add transaction" onClick={() => setEditor({})}><Plus size={19}/> <span>Add<span className="add-detail"> transaction</span></span></button></div>
-      {tab === 'dashboard' && <Dashboard rows={data.transactions} edit={row => setEditor({ row })} addExpense={() => setEditor({})} openTransactions={() => { setFilter('all'); navigate('transactions'); }} m={m} settings={data.settings} addCredit={() => setEditor({ initialType: 'credit' })}
-        calibrate={() => setCalibrate(true)} openSettings={() => navigate('settings')}
+      {tab === 'dashboard' && <Dashboard rows={data.transactions} edit={row => setEditor({ row })} addExpense={() => setEditor({})} openTransactions={() => { setFilter('all'); navigate('transactions'); }} m={m} settings={data.settings}
+        openSettings={() => navigate('settings')}
         openSplits={() => { setFilter('pending'); navigate('transactions'); }}/>}
       {tab === 'transactions' && <Transactions data={data} filter={filter} setFilter={setFilter} edit={row => setEditor({ row })}/>}
       {tab === 'analytics' && <Suspense fallback={<p role="status" className="muted">Loading charts…</p>}>
         <Analytics m={m} edit={row => setEditor({ row })}/>
       </Suspense>}
       {tab === 'import' && <Import data={data}/>}
-      {tab === 'settings' && <Settings data={data} trackerKey={key} status={status}/>}
+      {tab === 'settings' && <Settings balance={m.balance} addCredit={() => setEditor({ initialType: 'credit' })} data={data} trackerKey={key} status={status}/>}
     </main>
     <nav className="nav" aria-label="Main navigation"><div>
       {tabs.map(([id, label, , Icon]) => <button key={id} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>
@@ -54,7 +53,6 @@ function App() {
       </button>)}
     </div></nav>
     {editor && <TransactionForm {...editor} rules={data.rules} close={() => setEditor(null)}/>}
-    {calibrate && <Calibrate balance={m.balance} close={() => setCalibrate(false)}/>}
   </>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

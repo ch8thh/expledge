@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { X, Trash2, Cloud, UploadCloud } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft } from 'lucide-react';
 import { categories, categorize, fingerprint, normalize, round, today } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
@@ -11,11 +11,15 @@ export function Field({ name, children }) {
 export function Category({ value, onChange }) {
   return <select value={value} onChange={e => onChange(e.target.value)}>{categories.map(name => <option key={name}>{name}</option>)}</select>;
 }
-export function Dialog({ title, close, children }) {
+export function Dialog({ title, close, children, initialFocus }) {
   const ref = useRef(null);
-  useEffect(() => { ref.current.showModal(); }, []);
-  return <dialog ref={ref} onCancel={e => { e.preventDefault(); close(); }}>
-    <div className="dialog-inner"><div className="spread"><h2>{title}</h2><button className="icon-button" aria-label="Close" onClick={close}><X size={20}/></button></div>{children}</div>
+  const titleId = useId();
+  useEffect(() => {
+    ref.current.showModal();
+    initialFocus?.current?.focus();
+  }, [initialFocus]);
+  return <dialog aria-labelledby={titleId} ref={ref} onCancel={e => { e.preventDefault(); close(); }}>
+    <div className="dialog-inner"><div className="spread"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label="Close" onClick={close}><X size={20}/></button></div>{children}</div>
   </dialog>;
 }
 export function TransactionForm({ row, initialType, rules, close }) {
@@ -71,7 +75,7 @@ export function TransactionForm({ row, initialType, rules, close }) {
     </form>
   </Dialog>;
 }
-export function Calibrate({ balance, close }) {
+function Calibrate({ balance, close }) {
   return <Dialog title="Recalibrate balance" close={close}>
     <form className="stack" onSubmit={event => {
       event.preventDefault();
@@ -86,11 +90,66 @@ export function Calibrate({ balance, close }) {
   </Dialog>;
 }
 
-export function Settings({ data, trackerKey, status }) {
+function BalanceSettings({ balance, addCredit }) {
+  const [revealed, setRevealed] = useState(false);
+  const [dialog, setDialog] = useState(null);
+  const [pinError, setPinError] = useState('');
+  const pinInput = useRef(null);
+  function toggleBalance() {
+    if (revealed) {
+      setRevealed(false);
+      return;
+    }
+    setPinError('');
+    setDialog('pin');
+  }
+  function revealBalance(event) {
+    event.preventDefault();
+    const pin = new FormData(event.currentTarget).get('pin');
+    if (pin !== '2211') {
+      setPinError('Incorrect PIN. Try again.');
+      event.currentTarget.elements.pin.select();
+      return;
+    }
+    setRevealed(true);
+    setDialog(null);
+  }
+  const VisibilityIcon = revealed ? EyeOff : Eye;
+  return <section className="card stack" aria-labelledby="available-balance-title">
+    <h2 id="available-balance-title">Total available balance</h2>
+    <div className="balance-controls">
+      <strong className="balance" aria-live="polite">
+        {revealed ? inr(balance) : <span aria-label="Balance hidden">****</span>}
+      </strong>
+      <button className="icon-button" type="button" aria-label={revealed ? 'Hide balance' : 'Reveal balance'} onClick={toggleBalance}>
+        <VisibilityIcon size={20} aria-hidden="true"/>
+      </button>
+    </div>
+    <div className="actions">
+      <button className="button primary" type="button" onClick={addCredit}><ArrowDownLeft size={16}/> Credit</button>
+      <button className="button subtle" type="button" onClick={() => setDialog('calibrate')}>Recalibrate balance</button>
+    </div>
+    {dialog === 'pin' && <Dialog title="Reveal balance" initialFocus={pinInput} close={() => setDialog(null)}>
+      <form className="stack" onSubmit={revealBalance}>
+        <Field name="Four-digit PIN">
+          <input ref={pinInput} name="pin" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4}
+            title="Enter exactly four digits" required aria-invalid={Boolean(pinError)}
+            onChange={() => setPinError('')}/>
+        </Field>
+        {pinError && <p role="alert" className="danger">{pinError}</p>}
+        <button className="button primary">Reveal balance</button>
+      </form>
+    </Dialog>}
+    {dialog === 'calibrate' && <Calibrate balance={revealed ? balance : undefined} close={() => setDialog(null)}/>}
+  </section>;
+}
+
+export function Settings({ balance, addCredit, data, trackerKey, status }) {
   const { settings, rules } = data;
   const [connection, setConnection] = useState('');
   const [editRule, setEditRule] = useState(null);
   return <div className="stack">
+    <BalanceSettings balance={balance} addCredit={addCredit}/>
     <form className="card stack" onSubmit={e => {
       e.preventDefault();
       setConnection(connect(new FormData(e.currentTarget).get('key')) ? 'Connection saved.' : 'Sync in progress. Try again in a moment.');
