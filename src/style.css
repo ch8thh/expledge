@@ -45,12 +45,11 @@ button { cursor: pointer; }
 .stack { display: grid; gap: 13px; min-width: 0; }
 .stack.tight { gap: 6px; }
 .spread { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.card, .hero { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: var(--surface); min-width: 0; }
-.hero { padding: 19px; }
-.hero-label { display: flex; align-items: center; gap: 9px; color: #51617a; }
+.card { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: var(--surface); min-width: 0; }
 .icon-box { height: 34px; width: 34px; background: #e8edfa; border-radius: 10px; }
-.hero .icon-box { background: #e8edfa; color: var(--accent); }
-.balance { font-size: clamp(34px, 10vw, 53px); font-weight: 720; letter-spacing: -.04em; margin: 3px 0 13px; overflow-wrap: anywhere; }
+.balance-controls { display: flex; align-items: center; gap: 8px; }
+.balance-controls .icon-button { min-width: 44px; min-height: 44px; }
+.balance { font-size: clamp(28px, 5vw, 46px); font-weight: 720; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .big { font-size: 29px; letter-spacing: -.04em; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; border-radius: 11px; font-size: 13px; font-weight: 640; }
@@ -155,8 +154,6 @@ dialog::backdrop { background: #17243f66; }
 .allowance .track { height: 10px; background: #ffffff38; color: var(--lime); }
 .allowance .track.warn { color: #ffe0a6; }
 .allowance .track.danger { color: #ffc0ce; }
-.hero-label .icon-box { width: 29px; height: 29px; }
-.hero .balance { font-size: clamp(28px, 5vw, 46px); }
 .summary { gap: 0; border-block: 1px solid var(--border); }
 .summary .card { border: 0; border-radius: 0; background: transparent; padding: 12px 8px; }
 .summary .card + .card { border-left: 1px solid var(--border); }
@@ -182,7 +179,7 @@ dialog::backdrop { background: #17243f66; }
   .layout { padding-top: 36px; padding-bottom: 64px; }
   .dispatch { grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); gap: 15px 24px; }
   .dispatch > :not(.activity) { grid-column: 1; }
-  .dispatch .activity { grid-area: 1 / 2 / span 4; }
+  .dispatch .activity { grid-area: 1 / 2 / span 3; }
   .nav { inset: 68px auto 0 0; width: 226px; border-top: 0; border-right: 1px solid var(--border); }
   .nav > div { display: grid; grid-template-columns: 1fr; gap: 5px; padding: 24px 16px; }
   .nav button { height: 48px; flex-direction: row; justify-content: start; padding-inline: 12px; gap: 12px; border-radius: 9px; font-size: 14px; }

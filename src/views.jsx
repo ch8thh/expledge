@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, ChevronRight, Wallet, Plus, Users, TrendingUp } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, ChevronRight, Plus, Users, TrendingUp } from 'lucide-react';
 import { categories } from './domain.js';
 import { inr } from './finance.js';
 
@@ -16,7 +16,7 @@ export function Progress({ value, total, name }) {
     <span style={{ width: Math.min(100, ratio * 100) + '%' }} />
   </div>;
 }
-export function Dashboard({ m, settings, addCredit, calibrate, openSettings, openSplits, rows, edit, addExpense, openTransactions }) {
+export function Dashboard({ m, settings, openSettings, openSplits, rows, edit, addExpense, openTransactions }) {
   const utilization = m.budget ? m.spent / m.budget : 0;
   const delta = m.budget - m.forecast;
   const previous = m.previousSpend ? Math.round((m.forecast / m.previousSpend - 1) * 100) : null;
@@ -30,14 +30,6 @@ export function Dashboard({ m, settings, addCredit, calibrate, openSettings, ope
         <div className="spread"><span>{inr(m.spent)} spent</span><span>{inr(m.budget)} monthly limit</span></div>
       </div> : <p>Set a monthly budget to calculate your daily allowance.</p>}
       {!m.budget && <button className="button allowance-action" onClick={openSettings}>Set monthly budget</button>}
-    </section>
-    <section className="hero">
-      <div className="hero-label"><span className="icon-box"><Wallet size={17}/></span>Total available balance</div>
-      <div className="balance">{inr(m.balance)}</div>
-      <div className="actions">
-        <button className="button primary" onClick={addCredit}><ArrowDownLeft size={16}/> Credit</button>
-        <button className="button subtle" onClick={calibrate}>Recalibrate balance</button>
-      </div>
     </section>
     <div className="summary">
       <div className="card"><span>Spent</span><strong className="danger">{inr(m.spent)}</strong></div>
