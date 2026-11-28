@@ -1,5 +1,5 @@
 export const categories = ['Food', 'Travel', 'Petrol', 'Shopping', 'Bills & Subscriptions', 'Entertainment', 'Groceries', 'Uncategorized'];
-export const defaults = { monthlyBudget: 0, categoryBudgets: {}, baseBalance: 0, lastCalibratedDate: '', recurringTemplates: [] };
+export const defaults = { monthlyBudget: 0, categoryBudgets: {}, customCategories: [], baseBalance: 0, lastCalibratedDate: '', recurringTemplates: [] };
 const builtin = [
   ['Groceries', 'BLINKIT|ZEPTO|INSTAMART|BIGBASKET|DMART|RELIANCE SMART|SUPERMARKET'],
   ['Food', 'SWIGGY|ZOMATO|DOMINOS|KFC|MCDONALDS|BURGER KING|STARBUCKS|CAFE|RESTAURANT|BAKERY|CANTEEN|EATCLUB|BOX8'],
@@ -10,6 +10,16 @@ const builtin = [
   ['Bills & Subscriptions', 'AIRTEL|JIO|VI|BESCOM|ACT FIBRENET']
 ];
 export const normalize = value => String(value ?? '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}@]+/gu, ' ').trim();
+export const CATEGORY_NAME_LIMIT = 40;
+export const categoryNames = settings => [...categories, ...(settings?.customCategories ?? [])];
+export const cleanCategoryName = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+export function resolveCategory(settings, value) {
+  const name = normalize(value);
+  return name ? categoryNames(settings).find(category => normalize(category) === name) : undefined;
+}
+export function validCategoryName(name) {
+  return Boolean(normalize(name)) && name.length <= CATEGORY_NAME_LIMIT;
+}
 export const round = n => Math.round(n * 100) / 100;
 export const indiaDate = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date).filter(part => part.type !== 'literal').reduce((obj, part) => ({ ...obj, [part.type]: part.value }), {});
 export const today = (date = new Date()) => {
@@ -82,7 +92,11 @@ export function apply(data, operation) {
     rows.set(row.id, { ...row });
     if (row.source === 'statement') known.add(row.hash);
   }
-  if (operation.settings) settings = { ...settings, ...operation.settings };
+  if (operation.settings) settings = { ...settings, ...operation.settings, customCategories: settings.customCategories ?? [] };
+  const customCategory = cleanCategoryName(operation.addCategory);
+  if (validCategoryName(customCategory) && !resolveCategory(settings, customCategory)) {
+    settings = { ...settings, customCategories: [...(settings.customCategories ?? []), customCategory] };
+  }
   if (operation.checkpoint && operation.checkpoint.lastCalibratedDate >= (settings.lastCalibratedDate || '')) {
     settings = { ...settings, ...operation.checkpoint };
   }

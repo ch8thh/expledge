@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft } from 'lucide-react';
-import { categories, categorize, fingerprint, normalize, round, today } from './domain.js';
+import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, normalize, round, today } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
 import { commit, connect, sync } from './store.js';
@@ -8,8 +8,8 @@ import { commit, connect, sync } from './store.js';
 export function Field({ name, children }) {
   return <label className="field"><span>{name}</span>{children}</label>;
 }
-export function Category({ value, onChange }) {
-  return <select value={value} onChange={e => onChange(e.target.value)}>{categories.map(name => <option key={name}>{name}</option>)}</select>;
+export function Category({ value, onChange, options }) {
+  return <select value={value} onChange={e => onChange(e.target.value)}>{options.map(name => <option key={name}>{name}</option>)}</select>;
 }
 export function Dialog({ title, close, children, initialFocus }) {
   const ref = useRef(null);
@@ -22,7 +22,7 @@ export function Dialog({ title, close, children, initialFocus }) {
     <div className="dialog-inner"><div className="spread"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label="Close" onClick={close}><X size={20}/></button></div>{children}</div>
   </dialog>;
 }
-export function TransactionForm({ row, initialType, rules, close }) {
+export function TransactionForm({ row, initialType, rules, settings, close }) {
   const [type, setType] = useState(row?.type || initialType || 'debit');
   const [merchant, setMerchant] = useState(row?.merchant || '');
   const [category, setCategory] = useState(row?.category || '');
@@ -70,7 +70,7 @@ export function TransactionForm({ row, initialType, rules, close }) {
       </div>
       <Field name="Merchant or payee"><input value={merchant} onChange={e => setMerchant(e.target.value)} placeholder="e.g. Zomato" maxLength={180}/></Field>
       <Field name={row?.source === 'statement' ? 'Bank narration' : 'Note'}><input name="note" defaultValue={row?.rawNarration} readOnly={row?.source === 'statement'} maxLength={600}/></Field>
-      <Field name="Category"><Category value={selected} onChange={setCategory}/></Field>
+      <Field name="Category"><Category options={categoryNames(settings)} value={selected} onChange={setCategory}/></Field>
       {normalize(merchant) && selected !== 'Uncategorized' && <label className="check"><input type="checkbox" checked={learn} onChange={e => setLearn(e.target.checked)}/>Always categorize {merchant} as {selected}</label>}
       {type === 'debit' && <>
         <label className="check"><input type="checkbox" checked={outlier} onChange={e => setOutlier(e.target.checked)}/>One-off expense · exclude from recurring run rate</label>
@@ -163,6 +163,22 @@ export function Settings({ balance, addCredit, data, trackerKey, status }) {
   const { settings, rules } = data;
   const [connection, setConnection] = useState('');
   const [editRule, setEditRule] = useState(null);
+  const [categoryError, setCategoryError] = useState('');
+  const options = categoryNames(settings);
+  function createCategory(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const name = cleanCategoryName(new FormData(form).get('category'));
+    if (!validCategoryName(name)) {
+      setCategoryError('Enter a name with at least one letter or number.');
+    } else if (resolveCategory(settings, name)) {
+      setCategoryError('A category with that name already exists.');
+    } else {
+      commit({ addCategory: name });
+      setCategoryError('');
+      form.reset();
+    }
+  }
   return <div className="stack">
     <BalanceSettings balance={balance} addCredit={addCredit}/>
     <form className="card stack" onSubmit={e => {
@@ -174,14 +190,26 @@ export function Settings({ balance, addCredit, data, trackerKey, status }) {
       <div className="actions"><button className="button primary">Connect</button><button className="button subtle" type="button" onClick={() => sync()}>Sync now</button></div>
       {(status || connection) && <p role="status" className="muted">{status || connection}</p>}
     </form>
+    <section className="card stack">
+      <h2>Custom categories</h2>
+      {settings.customCategories?.length > 0 && <ul className="custom-categories">
+        {settings.customCategories.map(name => <li className="chip" key={name}>{name}</li>)}
+      </ul>}
+      <form className="stack" onSubmit={createCategory}>
+        <Field name="Category name"><input name="category" placeholder="e.g. Healthcare" required maxLength={CATEGORY_NAME_LIMIT}
+          aria-invalid={Boolean(categoryError)} onChange={() => setCategoryError('')}/></Field>
+        {categoryError && <p role="alert" className="danger">{categoryError}</p>}
+        <button className="button subtle">Add category</button>
+      </form>
+    </section>
     <form key={JSON.stringify([settings.monthlyBudget,settings.categoryBudgets])} className="card stack" onSubmit={e => {
       e.preventDefault();
       const fields = new FormData(e.currentTarget);
-      commit({ settings: { monthlyBudget: round(Number(fields.get('monthlyBudget'))), categoryBudgets: Object.fromEntries(categories.map(name => [name, round(Number(fields.get(name)))]).filter(([,value]) => value > 0)) } });
+      commit({ settings: { monthlyBudget: round(Number(fields.get('monthlyBudget'))), categoryBudgets: Object.fromEntries(options.map(name => [name, round(Number(fields.get('budget:' + name)))]).filter(([,value]) => value > 0)) } });
     }}>
       <h2>Monthly budgets</h2>
       <Field name="Overall spend limit (₹)"><input name="monthlyBudget" inputMode="decimal" type="number" min="0" step=".01" defaultValue={settings.monthlyBudget || ''}/></Field>
-      <div className="field-grid">{categories.map(name => <Field name={name + ' (₹)'} key={name}><input name={name} inputMode="decimal" type="number" min="0" step=".01" defaultValue={settings.categoryBudgets[name] || ''}/></Field>)}</div>
+      <div className="field-grid">{options.map(name => <Field name={name + ' (₹)'} key={name}><input name={'budget:' + name} inputMode="decimal" type="number" min="0" step=".01" defaultValue={Object.hasOwn(settings.categoryBudgets, name) ? settings.categoryBudgets[name] : ''}/></Field>)}</div>
       <button className="button primary">Save budgets</button>
     </form>
     <section className="card stack">
@@ -221,7 +249,7 @@ export function Settings({ balance, addCredit, data, trackerKey, status }) {
         setEditRule(null);
       }}>
         <Field name="Keyword"><input value={editRule.keyword} onChange={e => setEditRule({ ...editRule, keyword: e.target.value })} readOnly={Boolean(editRule.original)} required/></Field>
-        <Field name="Category"><Category value={editRule.category} onChange={category => setEditRule({ ...editRule, category })}/></Field>
+        <Field name="Category"><Category options={options} value={editRule.category} onChange={category => setEditRule({ ...editRule, category })}/></Field>
         <Field name="Clean merchant name (optional)"><input value={editRule.cleanMerchantName} onChange={e => setEditRule({ ...editRule, cleanMerchantName: e.target.value })}/></Field>
         <button className="button primary">Save rule</button>
       </form>

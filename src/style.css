@@ -188,3 +188,6 @@ dialog::backdrop { background: #17243f66; }
   .header .brand { position: fixed; inset: 0 auto auto 0; width: 226px; padding-inline: 26px; height: 68px; background: white; border: 1px solid var(--border); border-width: 0 1px 1px 0; }
   .header-inner { justify-content: end; }
 }
+
+.custom-categories { display: flex; flex-wrap: wrap; gap: 6px; }
+.custom-categories li { overflow-wrap: anywhere; }

@@ -52,7 +52,7 @@ function App() {
         <span><Icon size={20}/>{id === 'transactions' && uncategorized > 0 && <b aria-label={uncategorized + ' uncategorized'}>{uncategorized > 99 ? '99+' : uncategorized}</b>}</span>{label}
       </button>)}
     </div></nav>
-    {editor && <TransactionForm {...editor} rules={data.rules} close={() => setEditor(null)}/>}
+    {editor && <TransactionForm {...editor} rules={data.rules} settings={data.settings} close={() => setEditor(null)}/>}
   </>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

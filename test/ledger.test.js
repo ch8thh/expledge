@@ -135,6 +135,25 @@ test('D1 sync authenticates requests and safely replays overlapping Shortcut and
     await request({ action: 'mutate', operation: { rows: [transfer] } });
     const removed = await request({ action: 'mutate', operation: { deleteTransaction: transfer.id } });
     assert.ok(!removed.data.transactions.some(row => row.id === transfer.id));
+    const createCategory = name => request({ action: 'mutate', operation: { addCategory: name } });
+    const [health, books] = await Promise.all([createCategory(' Healthcare '), createCategory('Books')]);
+    assert.ok(health.ok && books.ok);
+    assert.deepEqual(new Set((await createCategory('healthcare')).data.settings.customCategories),
+      new Set(['Healthcare', 'Books']));
+    assert.equal((await createCategory('!!!')).ok, false);
+    const custom = await request({
+      action: 'mutate',
+      operation: {
+        rows: [{ ...entry('250', 'custom-item'), category: 'healthcare' }],
+        rule: { keyword: 'clinic', category: 'healthcare', cleanMerchantName: 'Clinic' },
+        settings: { categoryBudgets: { healthcare: 1000 } }
+      }
+    });
+    assert.equal(custom.data.transactions.find(row => row.id === 'custom-item').category, 'Healthcare');
+    assert.equal(custom.data.rules[0].category, 'Healthcare');
+    assert.equal(custom.data.settings.categoryBudgets.Healthcare, 1000);
+    await request({ action: 'shortcut', id: 'clinic-item', timestamp, line: '100 clinic' });
+    assert.equal((await request({ action: 'read' })).data.transactions.find(row => row.id === 'clinic-item').category, 'Healthcare');
 
   } finally {
     sqlite.close();

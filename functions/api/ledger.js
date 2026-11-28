@@ -1,4 +1,4 @@
-import { apply, categories, defaults, normalize, parseShortcut } from '../../src/domain.js';
+import { apply, cleanCategoryName, defaults, normalize, parseShortcut, resolveCategory, validCategoryName } from '../../src/domain.js';
 
 const send = (payload, status = 200) => Response.json(payload, {
   status, headers: { 'Cache-Control': 'no-store' }
@@ -42,28 +42,38 @@ function browserOperation(operation, data, deleted) {
     data.transactions.some(row => row.id === operation.deleteExpense && row.type === 'debit') ? operation.deleteExpense : undefined
   );
   if (deleteTransaction != null && typeof deleteTransaction !== 'string') throw new Error('Invalid transaction ID.');
+  const addCategory = cleanCategoryName(operation.addCategory);
+  if (operation.addCategory != null && !validCategoryName(addCategory)) throw new Error('Invalid category name.');
+  const settings = data.settings;
   const rows = operation.rows ?? [];
   if (!Array.isArray(rows)) throw new Error('Invalid transactions.');
   for (const row of rows) {
     if (!row || typeof row.id !== 'string' || !row.id || !/^\d{4}-\d\d-\d\d$/.test(row.date)
-      || !['debit', 'credit', 'self_transfer'].includes(row.type) || !categories.includes(row.category)
+      || !['debit', 'credit', 'self_transfer'].includes(row.type) || !resolveCategory(settings, row.category)
       || !Number.isFinite(row.amount) || row.amount <= 0 || typeof row.timestamp !== 'string'
       || typeof row.merchant !== 'string' || typeof row.rawNarration !== 'string'
       || (row.myShareAmount != null && (!Number.isFinite(row.myShareAmount) || row.myShareAmount < 0 || row.myShareAmount > row.amount))) {
       throw new Error('Invalid transaction.');
     }
   }
-  if (operation.rule && (!normalize(operation.rule.keyword) || !categories.includes(operation.rule.category))) throw new Error('Invalid rule.');
+  const rule = operation.rule && { ...operation.rule, category: resolveCategory(settings, operation.rule.category) };
+  if (rule && (!normalize(rule.keyword) || !rule.category)) throw new Error('Invalid rule.');
   const ids = new Set(data.transactions.map(row => row.id));
   const hashes = new Set(data.transactions.map(row => row.hash));
   const newCredits = [];
-  const activeRows = rows.filter(row => !deleted.has(row.id) && row.id !== deleteTransaction);
+  const activeRows = rows.filter(row => !deleted.has(row.id) && row.id !== deleteTransaction)
+    .map(row => ({ ...row, category: resolveCategory(settings, row.category) }));
   for (const row of activeRows) {
     if (row.type === 'credit' && !ids.has(row.id) && !(row.source === 'statement' && hashes.has(row.hash))) newCredits.push(row);
     ids.add(row.id);
     hashes.add(row.hash);
   }
-  return { ...operation, deleteTransaction, rows: activeRows, newCredits };
+  const updates = operation.settings?.categoryBudgets
+    ? { ...operation.settings, categoryBudgets: Object.fromEntries(Object.entries(operation.settings.categoryBudgets)
+      .map(([name, amount]) => [resolveCategory(settings, name), amount])
+      .filter(([name]) => name)) }
+    : operation.settings;
+  return { ...operation, settings: updates, addCategory, deleteTransaction, rule, rows: activeRows, newCredits };
 }
 
 async function readLedger(db) {
