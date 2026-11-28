@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ChartNoAxesColumnIncreasing, CirclePlus, Cloud, LayoutDashboard, List, Settings2, Upload, Wallet } from 'lucide-react';
+import { ChartNoAxesColumnIncreasing, Plus, Cloud, LayoutDashboard, List, Settings2, Upload, Wallet } from 'lucide-react';
 import { metrics, monthName } from './finance.js';
 import { useLedger } from './store.js';
 import { Dashboard, Transactions } from './views.jsx';
@@ -10,10 +10,10 @@ import './style.css';
 const Analytics = lazy(() => import('./analytics.jsx'));
 
 const tabs = [
-  ['dashboard', 'Dashboard', 'Dashboard', LayoutDashboard],
+  ['dashboard', 'Overview', 'Overview', LayoutDashboard],
   ['transactions', 'Transactions', 'Transactions', List],
   ['analytics', 'Analytics', 'Analytics', ChartNoAxesColumnIncreasing],
-  ['import', 'Import CSV', 'Import statement', Upload],
+  ['import', 'Import', 'Import statement', Upload],
   ['settings', 'Settings', 'Settings & Rules', Settings2]
 ];
 
@@ -31,14 +31,14 @@ function App() {
   }
   return <>
     <header className="header"><div className="header-inner">
-      <div className="brand"><span className="brand-mark"><Wallet size={17}/></span>Ledger</div>
+      <div className="brand"><span className="brand-mark"><Wallet size={19}/></span>Ledger</div>
       <button className={'sync-status ' + (status ? 'warn' : '')} onClick={() => navigate('settings')}>
         <Cloud size={15}/>{!key ? 'Connect Sheets' : pending ? pending + ' pending' : status ? 'Sync issue' : 'Sheets connected'}
       </button>
     </div></header>
-    <main className="layout">
-      <div className="page-title"><h1>{tabs.find(([id]) => id === tab)[2]}</h1>{['dashboard','analytics'].includes(tab) && <p>{monthName(m.month)}</p>}</div>
-      {tab === 'dashboard' && <Dashboard m={m} settings={data.settings} addCredit={() => setEditor({ initialType: 'credit' })}
+    <main className="layout" id="main">
+      <div className="page-title"><div><h1>{tabs.find(([id]) => id === tab)[2]}</h1>{['dashboard','analytics'].includes(tab) && <p>{monthName(m.month)}</p>}</div><button className="button primary add-transaction" aria-label="Add transaction" onClick={() => setEditor({})}><Plus size={19}/> <span>Add<span className="add-detail"> transaction</span></span></button></div>
+      {tab === 'dashboard' && <Dashboard rows={data.transactions} edit={row => setEditor({ row })} addExpense={() => setEditor({})} openTransactions={() => { setFilter('all'); navigate('transactions'); }} m={m} settings={data.settings} addCredit={() => setEditor({ initialType: 'credit' })}
         calibrate={() => setCalibrate(true)} openSettings={() => navigate('settings')}
         openSplits={() => { setFilter('pending'); navigate('transactions'); }}/>}
       {tab === 'transactions' && <Transactions data={data} filter={filter} setFilter={setFilter} edit={row => setEditor({ row })}/>}
@@ -48,7 +48,6 @@ function App() {
       {tab === 'import' && <Import data={data}/>}
       {tab === 'settings' && <Settings data={data} trackerKey={key} status={status}/>}
     </main>
-    <div className="fab-position"><button className="fab" aria-label="Add transaction" onClick={() => setEditor({})}><CirclePlus size={26}/></button></div>
     <nav className="nav" aria-label="Main navigation"><div>
       {tabs.map(([id, label, , Icon]) => <button key={id} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>
         <span><Icon size={20}/>{id === 'transactions' && uncategorized > 0 && <b aria-label={uncategorized + ' uncategorized'}>{uncategorized > 99 ? '99+' : uncategorized}</b>}</span>{label}

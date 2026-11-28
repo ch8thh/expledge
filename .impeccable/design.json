@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T16:42:38.496293+00:00",
+  "title": "Design System: Ledger",
+  "extensions": {
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "600px"
+      },
+      {
+        "name": "rail",
+        "value": "900px"
+      }
+    ],
+    "colorMeta": {
+      "dispatch-blue": {
+        "role": "primary",
+        "displayName": "Dispatch Blue",
+        "tonalRamp": [
+          "oklch(15% 0.168 267.4)",
+          "oklch(25% 0.168 267.4)",
+          "oklch(35% 0.168 267.4)",
+          "oklch(45% 0.168 267.4)",
+          "oklch(55% 0.168 267.4)",
+          "oklch(65% 0.168 267.4)",
+          "oklch(80% 0.168 267.4)",
+          "oklch(95% 0.168 267.4)"
+        ]
+      },
+      "allowance-lime": {
+        "role": "secondary",
+        "displayName": "Allowance Lime",
+        "tonalRamp": [
+          "oklch(15% 0.128 118.1)",
+          "oklch(25% 0.128 118.1)",
+          "oklch(35% 0.128 118.1)",
+          "oklch(45% 0.128 118.1)",
+          "oklch(55% 0.128 118.1)",
+          "oklch(65% 0.128 118.1)",
+          "oklch(80% 0.128 118.1)",
+          "oklch(95% 0.128 118.1)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.054 263.6)",
+          "oklch(25% 0.054 263.6)",
+          "oklch(35% 0.054 263.6)",
+          "oklch(45% 0.054 263.6)",
+          "oklch(55% 0.054 263.6)",
+          "oklch(65% 0.054 263.6)",
+          "oklch(80% 0.054 263.6)",
+          "oklch(95% 0.054 263.6)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "tonalRamp": [
+          "oklch(15% 0.045 259.2)",
+          "oklch(25% 0.045 259.2)",
+          "oklch(35% 0.045 259.2)",
+          "oklch(45% 0.045 259.2)",
+          "oklch(55% 0.045 259.2)",
+          "oklch(65% 0.045 259.2)",
+          "oklch(80% 0.045 259.2)",
+          "oklch(95% 0.045 259.2)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "oklch(15% 0.007 260.7)",
+          "oklch(25% 0.007 260.7)",
+          "oklch(35% 0.007 260.7)",
+          "oklch(45% 0.007 260.7)",
+          "oklch(55% 0.007 260.7)",
+          "oklch(65% 0.007 260.7)",
+          "oklch(80% 0.007 260.7)",
+          "oklch(95% 0.007 260.7)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "tonalRamp": [
+          "oklch(15% 0.000 0.0)",
+          "oklch(25% 0.000 0.0)",
+          "oklch(35% 0.000 0.0)",
+          "oklch(45% 0.000 0.0)",
+          "oklch(55% 0.000 0.0)",
+          "oklch(65% 0.000 0.0)",
+          "oklch(80% 0.000 0.0)",
+          "oklch(95% 0.000 0.0)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "tonalRamp": [
+          "oklch(15% 0.017 256.3)",
+          "oklch(25% 0.017 256.3)",
+          "oklch(35% 0.017 256.3)",
+          "oklch(45% 0.017 256.3)",
+          "oklch(55% 0.017 256.3)",
+          "oklch(65% 0.017 256.3)",
+          "oklch(80% 0.017 256.3)",
+          "oklch(95% 0.017 256.3)"
+        ]
+      },
+      "soft-blue": {
+        "role": "neutral",
+        "displayName": "Soft Blue",
+        "tonalRamp": [
+          "oklch(15% 0.018 269.1)",
+          "oklch(25% 0.018 269.1)",
+          "oklch(35% 0.018 269.1)",
+          "oklch(45% 0.018 269.1)",
+          "oklch(55% 0.018 269.1)",
+          "oklch(65% 0.018 269.1)",
+          "oklch(80% 0.018 269.1)",
+          "oklch(95% 0.018 269.1)"
+        ]
+      },
+      "positive": {
+        "displayName": "Positive",
+        "tonalRamp": [
+          "oklch(15% 0.084 166.6)",
+          "oklch(25% 0.084 166.6)",
+          "oklch(35% 0.084 166.6)",
+          "oklch(45% 0.084 166.6)",
+          "oklch(55% 0.084 166.6)",
+          "oklch(65% 0.084 166.6)",
+          "oklch(80% 0.084 166.6)",
+          "oklch(95% 0.084 166.6)"
+        ]
+      },
+      "warning": {
+        "displayName": "Warning",
+        "tonalRamp": [
+          "oklch(15% 0.116 63.5)",
+          "oklch(25% 0.116 63.5)",
+          "oklch(35% 0.116 63.5)",
+          "oklch(45% 0.116 63.5)",
+          "oklch(55% 0.116 63.5)",
+          "oklch(65% 0.116 63.5)",
+          "oklch(80% 0.116 63.5)",
+          "oklch(95% 0.116 63.5)"
+        ]
+      },
+      "negative": {
+        "displayName": "Negative",
+        "tonalRamp": [
+          "oklch(15% 0.160 12.5)",
+          "oklch(25% 0.160 12.5)",
+          "oklch(35% 0.160 12.5)",
+          "oklch(45% 0.160 12.5)",
+          "oklch(55% 0.160 12.5)",
+          "oklch(65% 0.160 12.5)",
+          "oklch(80% 0.160 12.5)",
+          "oklch(95% 0.160 12.5)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Daily allowance value and budget setup prompt."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interface text and supporting information."
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Opens the transaction editor from the page header.",
+      "html": "<button class=\"ds-primary\" type=\"button\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg> Add transaction</button>",
+      "css": ".ds-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border-radius: 11px; font: 640 13px system-ui, sans-serif; cursor: pointer; border: 0; background: var(--accent, #243ea5); color: white; } .ds-primary:focus-visible { outline: 2px solid var(--accent, #243ea5); outline-offset: 2px; } .ds-primary:disabled { opacity: .45; cursor: default; }"
+    },
+    {
+      "name": "Subtle button",
+      "kind": "button",
+      "refersTo": "button-subtle",
+      "description": "Opens a secondary action, such as balance recalibration.",
+      "html": "<button class=\"ds-subtle\" type=\"button\">Recalibrate balance</button>",
+      "css": ".ds-subtle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border-radius: 11px; font: 640 13px system-ui, sans-serif; cursor: pointer; border: 1px solid var(--border, #d7dfea); background: #f0f3f8; color: var(--ink, #17243f); } .ds-subtle:hover { background: #e8edfa; } .ds-subtle:focus-visible { outline: 2px solid var(--accent, #243ea5); outline-offset: 2px; } .ds-subtle:disabled { opacity: .45; cursor: default; }"
+    },
+    {
+      "name": "Allowance setup button",
+      "kind": "button",
+      "refersTo": "button-allowance",
+      "description": "Opens budget settings when the monthly limit is unset.",
+      "html": "<div class=\"ds-setup-surface\"><button class=\"ds-setup\" type=\"button\">Set monthly budget</button></div>",
+      "css": ".ds-setup-surface { padding: 16px; background: var(--dispatch, #243ea5); border-radius: 16px; } .ds-setup { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border-radius: 11px; font: 640 13px system-ui, sans-serif; cursor: pointer; border: 0; background: var(--lime, #e0f48f); color: var(--ink, #17243f); } .ds-setup:focus-visible { outline: 2px solid white; outline-offset: 2px; }"
+    },
+    {
+      "name": "Search field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "Filters transactions by merchant or note.",
+      "html": "<input class=\"ds-search\" type=\"search\" aria-label=\"Search transactions\" placeholder=\"Search merchant or note\">",
+      "css": ".ds-search { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 9px; border: 1px solid #aebbd0; border-radius: 9px; background: white; color: var(--ink, #17243f); font: 16px system-ui, sans-serif; } .ds-search:focus-visible { outline: 2px solid var(--accent, #243ea5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Current navigation item",
+      "kind": "nav",
+      "refersTo": "nav-current",
+      "description": "Marks the current section of the app.",
+      "html": "<nav aria-label=\"Main navigation\"><button class=\"ds-nav-current\" type=\"button\" aria-current=\"page\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/><path d=\"M9 21v-7h6v7\"/></svg> Overview</button></nav>",
+      "css": ".ds-nav-current { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; padding-inline: 12px; border: 0; border-radius: 9px; background: #e8edfa; color: var(--accent, #243ea5); cursor: pointer; font: 700 14px system-ui, sans-serif; } .ds-nav-current:focus-visible { outline: 2px solid var(--accent, #243ea5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Forecast chip",
+      "kind": "chip",
+      "refersTo": "forecast-chip",
+      "description": "Labels the projected position against the monthly budget.",
+      "html": "<span class=\"ds-chip\">On track to finish ₹2,400 under budget</span>",
+      "css": ".ds-chip { display: inline-block; padding: 5px 9px; border-radius: 7px; background: #edf1f9; color: #18654c; font: 12px system-ui, sans-serif; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Groups related information, such as the monthly budget.",
+      "html": "<section class=\"ds-card\"><h2>Monthly budget</h2><p><strong>₹8,400</strong> of ₹12,000</p></section>",
+      "css": ".ds-card { display: grid; gap: 13px; padding: 16px; border: 1px solid var(--border, #d7dfea); border-radius: 14px; background: var(--surface, #fff); color: var(--ink, #17243f); font: 14px system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-card h2 { margin: 0; font-size: 16px; font-weight: 670; letter-spacing: -.015em; } .ds-card p { margin: 0; color: var(--muted, #51617a); } .ds-card strong { color: var(--ink, #17243f); }"
+    },
+    {
+      "name": "Allowance panel",
+      "kind": "custom",
+      "refersTo": "allowance-panel",
+      "description": "Shows the daily allowance and monthly budget used.",
+      "html": "<section class=\"ds-allowance\"><h2>Safe daily spending</h2><strong class=\"ds-allowance-value\">₹360</strong><div class=\"ds-budget-scale\" role=\"progressbar\" aria-label=\"Monthly budget used\" aria-valuenow=\"70\"><span></span></div><div class=\"ds-budget-labels\"><span>₹8,400 spent</span><span>₹12,000 monthly limit</span></div></section>",
+      "css": ".ds-allowance { display: grid; gap: 14px; padding: clamp(21px, 4vw, 38px); border-radius: 16px; background: var(--dispatch, #243ea5); color: white; font: 14px system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-allowance h2 { margin: 0; font-size: 17px; font-weight: 670; letter-spacing: -.015em; } .ds-allowance-value { color: var(--lime, #e0f48f); font: 700 clamp(36px, 6vw, 80px)/.99 Barlow, system-ui, sans-serif; letter-spacing: -.04em; overflow-wrap: anywhere; } .ds-budget-scale { height: 10px; margin-top: 12px; overflow: hidden; border-radius: 20px; background: #ffffff38; } .ds-budget-scale span { display: block; width: 70%; height: 100%; border-radius: inherit; background: var(--lime, #e0f48f); } .ds-budget-labels { display: flex; justify-content: space-between; gap: 8px; color: #eef1ff; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Budget Dispatch",
+    "overview": "Budget Dispatch opens with what the user can safely spend today. The monthly budget scale shows how much of the limit is used. The balance, cashflow summary, and recent activity are visible on the overview, with a quick add action in the page header."
+  }
+}
