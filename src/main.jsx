@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CalendarDays, Cloud, House, List, Settings2, Upload, Wallet } from 'lucide-react';
+import { CalendarDays, Cloud, House, List, Settings2, Upload } from 'lucide-react';
 import { metrics, monthName } from './finance.js';
 import { useLedger } from './store.js';
 import { CashflowSummary, MonthlyBudget, RecentActivity, Transactions } from './views.jsx';
@@ -19,19 +19,26 @@ const tabs = [
 
 function App() {
   const [tab, setTab] = useState('home');
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark');
   const [filter, setFilter] = useState('all');
   const [editor, setEditor] = useState(null);
   const [savedCount, setSavedCount] = useState(0);
   const { data, key, pending, status } = useLedger();
   const m = metrics(data);
   const uncategorized = data.transactions.filter(row => row.category === 'Uncategorized').length;
+  function changeTheme(next) {
+    setDarkMode(next);
+    document.documentElement.dataset.theme = next ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]').content = next ? '#101725' : '#f0f3f8';
+    try { localStorage.setItem('ledger-theme', next ? 'dark' : 'light'); } catch {}
+  }
   function navigate(next) {
     setTab(next);
     window.scrollTo(0, 0);
   }
   return <>
     <header className="header"><div className="header-inner">
-      <div className="brand"><span className="brand-mark"><Wallet size={19}/></span>Ledger</div>
+      <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>
       <button className={'sync-status ' + (status ? 'warn' : '')} onClick={() => navigate('settings')}>
         <Cloud size={15}/>{!key ? 'Connect sync' : pending ? pending + ' pending' : status ? 'Sync issue' : 'Sync connected'}
       </button>
@@ -64,7 +71,7 @@ function App() {
         <BudgetForm settings={data.settings}/>
       </div>}
       {tab === 'import' && <Import data={data}/>}
-      {tab === 'settings' && <Settings balance={m.balance} addCredit={() => setEditor({ initialType: 'credit' })} data={data} trackerKey={key} status={status}/>}
+      {tab === 'settings' && <Settings darkMode={darkMode} changeTheme={changeTheme} balance={m.balance} addCredit={() => setEditor({ initialType: 'credit' })} data={data} trackerKey={key} status={status}/>}
     </main>
     <nav className="nav" aria-label="Main navigation"><div>
       {tabs.map(([id, label, , Icon]) => <button key={id} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>

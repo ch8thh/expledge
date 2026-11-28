@@ -1,6 +1,6 @@
 importScripts('/offline-assets.js');
 const cacheName = 'ledger-shell-' + self.SHELL_VERSION;
-const shell = ['/index.html', '/manifest.json', '/icon-180.png', '/icon-192.png', '/icon-512.png', ...self.SHELL_ASSETS.map(file => '/' + file)];
+const shell = ['/index.html', '/manifest.json', '/ledger-mark.svg', '/icon-180.png', '/icon-192.png', '/icon-512.png', ...self.SHELL_ASSETS.map(file => '/' + file)];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell)));
 });

@@ -6,6 +6,15 @@
   <meta name="theme-color" content="#f0f3f8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <script>
+    try {
+      if (localStorage.getItem('ledger-theme') === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+        document.querySelector('meta[name="theme-color"]').content = '#101725';
+      }
+    } catch {}
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/ledger-mark.svg" />
   <link rel="apple-touch-icon" href="/icon-180.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>Ledger · Expense Tracker</title>

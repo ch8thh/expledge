@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft } from 'lucide-react';
+import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon } from 'lucide-react';
 import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, normalize, round, today } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
@@ -186,7 +186,7 @@ export function BudgetForm({ settings }) {
     </form>;
 }
 
-export function Settings({ balance, addCredit, data, trackerKey, status }) {
+export function Settings({ darkMode, changeTheme, balance, addCredit, data, trackerKey, status }) {
   const { settings, rules } = data;
   const [connection, setConnection] = useState('');
   const [editRule, setEditRule] = useState(null);
@@ -207,6 +207,14 @@ export function Settings({ balance, addCredit, data, trackerKey, status }) {
     }
   }
   return <div className="stack">
+    <section className="card stack" aria-labelledby="appearance-title">
+      <h2 id="appearance-title">Appearance</h2>
+      <label className="theme-setting">
+        <Moon size={18} aria-hidden="true"/>
+        <span>Dark mode</span>
+        <input type="checkbox" role="switch" checked={darkMode} onChange={event => changeTheme(event.target.checked)}/>
+      </label>
+    </section>
     <BalanceSettings balance={balance} addCredit={addCredit}/>
     <form className="card stack" onSubmit={e => {
       e.preventDefault();

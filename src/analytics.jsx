@@ -3,8 +3,8 @@ import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, Ref
 import { inr } from './finance.js';
 import { categoryColor, Empty, TransactionList } from './views.jsx';
 
-const axis = { fill: '#51617a', fontSize: 10 };
-const tooltip = { background: '#ffffff', border: '1px solid #aebbd0', borderRadius: '12px' };
+const axis = { fill: 'var(--muted)', fontSize: 10 };
+const tooltip = { background: 'var(--surface)', border: '1px solid var(--field-border)', borderRadius: '12px', color: 'var(--ink)' };
 const currencyAxis = n => n >= 1000 ? '₹' + Math.round(n / 1000) + 'k' : '₹' + n;
 
 export default function Analytics({ m, edit }) {
@@ -31,16 +31,16 @@ export default function Analytics({ m, edit }) {
       <TransactionList rows={m.rows.filter(row => row.category === category && row.type === 'debit')} edit={edit}/>
     </section>}
     <Chart title="Daily spend" caption="Amber line shows average daily spend to date">
-      <BarChart data={m.timeline}><CartesianGrid stroke="#d7dfea" vertical={false}/><XAxis dataKey="day" tick={axis} interval={4}/><YAxis width={45} tick={axis} tickFormatter={currencyAxis}/>
-        <Tooltip contentStyle={tooltip} formatter={inr} labelFormatter={n => 'Day ' + n}/><ReferenceLine y={m.spent / m.day} stroke="#985908" strokeDasharray="4 4"/>
-        <Bar dataKey="spend" name="Spend" fill="#243ea5" radius={[3,3,0,0]} isAnimationActive={false}/></BarChart>
+      <BarChart data={m.timeline}><CartesianGrid stroke="var(--border)" vertical={false}/><XAxis dataKey="day" tick={axis} interval={4}/><YAxis width={45} tick={axis} tickFormatter={currencyAxis}/>
+        <Tooltip contentStyle={tooltip} labelStyle={{ color: 'var(--ink)' }} formatter={inr} labelFormatter={n => 'Day ' + n}/><ReferenceLine y={m.spent / m.day} stroke="var(--warning)" strokeDasharray="4 4"/>
+        <Bar dataKey="spend" name="Spend" fill="var(--chart-actual)" radius={[3,3,0,0]} isAnimationActive={false}/></BarChart>
     </Chart>
     <Chart title="Cumulative spend" caption="Solid blue actual · dashed blue forecast · grey budget pace">
-      <LineChart data={m.timeline}><CartesianGrid stroke="#d7dfea" vertical={false}/><XAxis dataKey="day" tick={axis} interval={4}/><YAxis width={45} tick={axis} tickFormatter={currencyAxis}/>
-        <Tooltip contentStyle={tooltip} formatter={inr} labelFormatter={n => 'Day ' + n}/>
-        <Line dataKey="pace" name="Ideal budget pace" stroke="#71717a" dot={false} isAnimationActive={false}/>
-        <Line dataKey="actual" name="Actual" stroke="#243ea5" strokeWidth={2} dot={false} isAnimationActive={false}/>
-        <Line dataKey="projected" name="Forecast" stroke="#647dcc" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false}/>
+      <LineChart data={m.timeline}><CartesianGrid stroke="var(--border)" vertical={false}/><XAxis dataKey="day" tick={axis} interval={4}/><YAxis width={45} tick={axis} tickFormatter={currencyAxis}/>
+        <Tooltip contentStyle={tooltip} labelStyle={{ color: 'var(--ink)' }} formatter={inr} labelFormatter={n => 'Day ' + n}/>
+        <Line dataKey="pace" name="Ideal budget pace" stroke="var(--muted)" dot={false} isAnimationActive={false}/>
+        <Line dataKey="actual" name="Actual" stroke="var(--chart-actual)" strokeWidth={2} dot={false} isAnimationActive={false}/>
+        <Line dataKey="projected" name="Forecast" stroke="var(--chart-forecast)" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false}/>
       </LineChart>
     </Chart>
     <section className="card stack"><h2>Average daily spend</h2><div className="budget-detail">
@@ -48,9 +48,9 @@ export default function Analytics({ m, edit }) {
     </div></section>
     <section className="card stack"><h2>Top merchants</h2>{m.merchants.length ? m.merchants.map(([name, value]) => <div key={name} className="spread"><span>{name}</span><strong>{inr(value)}</strong></div>) : <p className="muted">No merchants for this month.</p>}</section>
     <Chart title="Six-month cashflow" caption="Green credits · red debits">
-      <BarChart data={m.cashflow}><CartesianGrid stroke="#d7dfea" vertical={false}/><XAxis dataKey="month" tick={axis}/><YAxis width={45} tick={axis} tickFormatter={currencyAxis}/>
-        <Tooltip contentStyle={tooltip} formatter={inr}/><Bar dataKey="credits" name="Credits" fill="#187763" radius={[3,3,0,0]} isAnimationActive={false}/>
-        <Bar dataKey="debits" name="Debits" fill="#bb4762" radius={[3,3,0,0]} isAnimationActive={false}/>
+      <BarChart data={m.cashflow}><CartesianGrid stroke="var(--border)" vertical={false}/><XAxis dataKey="month" tick={axis}/><YAxis width={45} tick={axis} tickFormatter={currencyAxis}/>
+        <Tooltip contentStyle={tooltip} labelStyle={{ color: 'var(--ink)' }} formatter={inr}/><Bar dataKey="credits" name="Credits" fill="var(--chart-credit)" radius={[3,3,0,0]} isAnimationActive={false}/>
+        <Bar dataKey="debits" name="Debits" fill="var(--chart-debit)" radius={[3,3,0,0]} isAnimationActive={false}/>
       </BarChart>
     </Chart>
   </div>;

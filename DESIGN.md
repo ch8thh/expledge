@@ -13,6 +13,12 @@ colors:
   positive: "#18654c"
   warning: "#985908"
   negative: "#a72b47"
+  dark-paper: "#101725"
+  dark-surface: "#172235"
+  dark-ink: "#eef2ff"
+  dark-muted: "#aebcd3"
+  dark-accent: "#b7c6ff"
+  dark-dispatch: "#243679"
 typography:
   display:
     fontFamily: "Barlow, system-ui, sans-serif"
@@ -93,7 +99,7 @@ components:
 
 ## Colors
 
-Use dispatch blue for primary actions and the allowance surface. Use lime within the blue panel to distinguish the allowance and its setup action. Use written labels and signs alongside positive, warning, and negative colors in financial data.
+Use dispatch blue for primary actions and the allowance surface. Use lime within the blue panel to distinguish the allowance and its setup action. Use written labels and signs alongside positive, warning, and negative colors in financial data. Dark mode uses a deep navy canvas with separate surface, text, and chart colors. The appearance switch stores the choice on the current device.
 
 ## Typography
 
@@ -109,4 +115,4 @@ Use color and single rules to distinguish surfaces. The cashflow summary shares 
 
 ## Components
 
-Keep transaction rows divided by single rules. Use white panels for balance controls, reports, and form groups. Use a blue panel with a lime save action for transaction entry. Keep optional details collapsed on Home.
+Keep transaction rows divided by single rules. Use white panels for balance controls, reports, and form groups. Use a blue panel with a lime save action for transaction entry. Keep optional details collapsed on Home. Use the cobalt Ledger monogram with its lime L and two light entry lines for the header, browser tab, and install icons.
