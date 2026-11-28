@@ -5,8 +5,8 @@
   "d1_databases": [
     {
       "binding": "LEDGER_DB",
-      "database_name": "ledger-expense-tracker",
-      "database_id": "4530bf0f-07a7-43d5-9181-b05dd44dc689"
+      "database_name": "ledger-expense-tracker-v2",
+      "database_id": "07b219b4-6ca8-4fd1-8e3a-4530d63cf0fd"
     }
   ]
 }

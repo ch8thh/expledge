@@ -63,7 +63,7 @@ export function parseShortcut(line, id, timestamp, rules, dateOverride) {
 }
 export function apply(data, operation) {
   const rows = new Map(data.transactions.map(row => [row.id, row]));
-  if (rows.get(operation.deleteExpense)?.type === 'debit') rows.delete(operation.deleteExpense);
+  if (operation.deleteTransaction) rows.delete(operation.deleteTransaction);
   let settings = data.settings;
   let rules = data.rules;
   if (operation.rule) {

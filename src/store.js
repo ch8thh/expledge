@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { apply, defaults } from './domain.js';
 
-const storageKey = 'ledger-data-v1';
+const storageKey = 'ledger-data-v2';
 const empty = { transactions: [], rules: [], settings: defaults };
 function restore() {
   try {

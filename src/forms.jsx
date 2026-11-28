@@ -56,11 +56,11 @@ export function TransactionForm({ row, initialType, rules, close }) {
     {confirmDelete ? <div className="stack">
       <p>Delete {row.merchant} ({inr(row.amount)})? This removes it from your transactions and updates your totals.</p>
       <div className="actions">
-        <button type="button" className="button subtle" onClick={() => setConfirmDelete(false)}>Keep expense</button>
+        <button type="button" className="button subtle" onClick={() => setConfirmDelete(false)}>Keep transaction</button>
         <button type="button" className="button delete-expense" onClick={() => {
-          commit({ deleteExpense: row.id });
+          commit({ deleteTransaction: row.id });
           close();
-        }}>Delete expense</button>
+        }}>Delete transaction</button>
       </div>
     </div> : <form className="stack" onSubmit={submit}>
       <Field name="Type"><select value={type} onChange={e => setType(e.target.value)}><option value="debit">Debit · money out</option><option value="credit">Credit · money in</option><option value="self_transfer">Self-transfer · ignored</option></select></Field>
@@ -83,8 +83,8 @@ export function TransactionForm({ row, initialType, rules, close }) {
       {error && <p role="alert" className="danger">{error}</p>}
       <div className="actions">
         <button className="button primary">Save transaction</button>
-        {row?.type === 'debit' && <button type="button" className="button delete-expense" onClick={() => setConfirmDelete(true)}>
-          <Trash2 size={16} aria-hidden="true"/> Delete expense
+        {row && <button type="button" className="button delete-expense" onClick={() => setConfirmDelete(true)}>
+          <Trash2 size={16} aria-hidden="true"/> Delete transaction
         </button>}
       </div>
     </form>}

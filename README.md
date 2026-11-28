@@ -30,7 +30,7 @@ This is a personal deployment. The web app and Shortcut use the same tracker key
 The repository's Wrangler configuration points to the existing Ledger database. For a separate deployment, create a D1 database, set the project name and database ID in `wrangler.jsonc`, and apply the schema:
 
 ```sh
-npx wrangler d1 migrations apply ledger-expense-tracker --remote
+npx wrangler d1 migrations apply ledger-expense-tracker-v2 --remote
 ```
 
 In the Pages project, add a long random **encrypted secret** named `LEDGER_TRACKER_KEY` for Production. Keep its value in a password manager. The D1 binding is configured as `LEDGER_DB` in `wrangler.jsonc`.
@@ -45,7 +45,7 @@ Before switching the live deployment, flush both outboxes and stop adding entrie
 
 ```sh
 node scripts/sheets-to-d1.mjs < /path/to/private-ledger-export.json > /path/to/private-ledger-seed.sql
-npx wrangler d1 execute ledger-expense-tracker --remote --file /path/to/private-ledger-seed.sql
+npx wrangler d1 execute ledger-expense-tracker-v2 --remote --file /path/to/private-ledger-seed.sql
 ```
 
 Verify the records after switching Cloud sync. Update the Shortcut URL to the new endpoint. If you reuse the existing tracker key as the Pages secret, the app and Shortcut can continue using it.
@@ -126,6 +126,6 @@ Use Node.js 22.13 or later. Vite serves the interface for local development. To 
 
 ```sh
 npm run build
-npx wrangler d1 migrations apply ledger-expense-tracker --local
+npx wrangler d1 migrations apply ledger-expense-tracker-v2 --local
 npx wrangler pages dev dist
 ```

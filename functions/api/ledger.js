@@ -38,7 +38,10 @@ function shortcutOperation(body, data, deleted) {
 
 function browserOperation(operation, data, deleted) {
   if (!operation || typeof operation !== 'object' || Array.isArray(operation)) throw new Error('Missing update.');
-  if (operation.deleteExpense != null && typeof operation.deleteExpense !== 'string') throw new Error('Invalid expense ID.');
+  const deleteTransaction = operation.deleteTransaction ?? (
+    data.transactions.some(row => row.id === operation.deleteExpense && row.type === 'debit') ? operation.deleteExpense : undefined
+  );
+  if (deleteTransaction != null && typeof deleteTransaction !== 'string') throw new Error('Invalid transaction ID.');
   const rows = operation.rows ?? [];
   if (!Array.isArray(rows)) throw new Error('Invalid transactions.');
   for (const row of rows) {
@@ -54,13 +57,13 @@ function browserOperation(operation, data, deleted) {
   const ids = new Set(data.transactions.map(row => row.id));
   const hashes = new Set(data.transactions.map(row => row.hash));
   const newCredits = [];
-  const activeRows = rows.filter(row => !deleted.has(row.id) && row.id !== operation.deleteExpense);
+  const activeRows = rows.filter(row => !deleted.has(row.id) && row.id !== deleteTransaction);
   for (const row of activeRows) {
     if (row.type === 'credit' && !ids.has(row.id) && !(row.source === 'statement' && hashes.has(row.hash))) newCredits.push(row);
     ids.add(row.id);
     hashes.add(row.hash);
   }
-  return { ...operation, rows: activeRows, newCredits };
+  return { ...operation, deleteTransaction, rows: activeRows, newCredits };
 }
 
 async function readLedger(db) {
