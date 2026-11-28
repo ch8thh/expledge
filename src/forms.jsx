@@ -282,12 +282,13 @@ export function Settings({ darkMode, changeTheme, balance, addCredit, data, trac
   </div>;
 }
 
-const mapperLabels = { date: 'Date', narration: 'Narration', debit: 'Debit / withdrawal', credit: 'Credit / deposit', balance: 'Closing balance' };
+const mapperLabels = { date: 'Transaction date', narration: 'Narration', debit: 'Debit / withdrawal', credit: 'Credit / deposit', balance: 'Closing balance' };
 export function Import({ data }) {
   const [sheets, setSheets] = useState([]);
   const [sheet, setSheet] = useState(0);
   const [mapping, setMapping] = useState(null);
   const [newestFirst, setNewestFirst] = useState(false);
+  const [monthFirst, setMonthFirst] = useState(false);
   const [preview, setPreview] = useState(null);
   const [decisions, setDecisions] = useState({});
   const [calibrate, setCalibrate] = useState(true);
@@ -305,6 +306,7 @@ export function Import({ data }) {
     const file = event.target.files[0];
     if (!file) return;
     setBusy(true);
+    setMonthFirst(false);
     setSheets([]);
     setMapping(null);
     setPreview(null);
@@ -319,6 +321,7 @@ export function Import({ data }) {
   }
   const usedIds = Object.values(decisions).filter(value => value !== 'new' && value !== 'skip');
   const date = preview?.latest?.date;
+  const datedRows = preview?.rows.slice(0, 5) ?? [];
   const canCalibrate = date && Number.isFinite(preview.latest.closing) && date <= today() && date >= (data.settings.lastCalibratedDate || '');
   function save() {
     const byId = new Map(data.transactions.map(row => [row.id, row]));
@@ -350,15 +353,27 @@ export function Import({ data }) {
       {mapping.bank && <p className="muted">{mapping.bank} format detected</p>}
       {Object.entries(mapperLabels).map(([key, name]) => <Field key={key} name={name}><select value={mapping.mapping[key]} onChange={e => setMapping({ ...mapping, mapping: { ...mapping.mapping, [key]: Number(e.target.value) } })}>
         <option value={-1}>Unmapped</option>{matrix[mapping.line]?.map((label,index) => <option key={index} value={index}>{String(label || 'Column ' + (index + 1))}</option>)}</select></Field>)}
+      <Field name="Numeric date order"><select value={monthFirst ? 'mdy' : 'dmy'} onChange={event => setMonthFirst(event.target.value === 'mdy')}>
+        <option value="dmy">Day / month / year (31/01/2026)</option>
+        <option value="mdy">Month / day / year (01/31/2026)</option>
+      </select></Field>
       <label className="check"><input type="checkbox" checked={newestFirst} onChange={e => setNewestFirst(e.target.checked)}/>Newest transactions appear first in this statement</label>
       <button className="button primary" onClick={() => {
-        try { setPreview(prepareImport(matrix, mapping.line, mapping.mapping, data, newestFirst)); setDecisions({}); setMessage(''); }
+        try { setPreview(prepareImport(matrix, mapping.line, mapping.mapping, data, newestFirst, new Date(), {
+          monthFirst, date1904: sheets[sheet].date1904, spreadsheet: typeof sheets[sheet].date1904 === 'boolean'
+        })); setDecisions({}); setMessage(''); }
         catch (error) { setMessage(error.message); }
       }}>Review import</button>
     </section>}
     {preview && <section className="card stack">
       <h2>Review import</h2>
       <p className="muted">{preview.rows.length} new · {preview.duplicates} duplicates · {preview.invalid} unreadable rows</p>
+      {datedRows.length > 0 && <details open>
+        <summary>Check transaction dates{preview.rows.length > datedRows.length ? ' (first ' + datedRows.length + ')' : ''}</summary>
+        <ul className="stack tight">{datedRows.map(({ row }) => <li className="spread" key={row.id}>
+          <span>{row.merchant}</span><time dateTime={row.date}>{row.date}</time>
+        </li>)}</ul>
+      </details>}
       {canCalibrate && <label className="check"><input type="checkbox" checked={calibrate} onChange={e => setCalibrate(e.target.checked)}/>Set closing balance to {inr(preview.latest.closing)} as of {date}</label>}
       {preview.rows.filter(item => item.candidates.length).map(({ row, candidates }) => <div className="match stack tight" key={row.id}>
         <strong>{row.merchant} · {inr(row.amount)}</strong><span className="muted">{row.date} · Possible duplicate</span>

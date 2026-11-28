@@ -63,9 +63,30 @@ test('overlapping statements, latest balance, and adjacent-day reconciliation', 
   assert.equal(review.rows[0].candidates[0].id, old.id);
   const merged = mergeStatement(review.rows[0].row, old);
   assert.equal(merged.id, old.id);
+  assert.equal(merged.date, '2026-11-03');
   assert.equal(merged.myShareAmount, 300);
   assert.equal(merged.hash, fingerprint(review.rows[0].row));
   assert.equal(prepareImport(raw, line, mapping, data([merged]), false).duplicates, 1);
+});
+
+test('imports transactions on their statement dates, preferring transaction date over value date', () => {
+  const rows = [
+    ['Value Date', 'Transaction Date', 'Narration', 'Debit'],
+    ['2026-01-04', 'Nov 30, 2025', 'Cafe', '150'],
+    ['2026-01-05', '2025-12-31T23:50:00-05:00', 'Train', '250'],
+    ['2026-01-06', '02/01/2026 09:30', 'Shop', '300'],
+    ['2026-01-07', '31/02/2026', 'Invalid date', '400']
+  ];
+  const { mapping, line } = detect(rows);
+  const review = prepareImport(rows, line, mapping, data(), false, new Date('2026-11-29T12:00:00Z'));
+  assert.deepEqual(review.rows.map(item => item.row.date), ['2025-11-30', '2025-12-31', '2026-01-02']);
+  assert.equal(review.invalid, 1);
+  assert.equal(review.latest.date, '2026-01-02');
+  assert.equal(metrics(data(review.rows.map(item => item.row)), '2025-12-31').spent, 250);
+  assert.equal(statementDate('02/01/2026', { monthFirst: true }), '2026-02-01');
+  assert.equal(statementDate(45000.8, { spreadsheet: true }), '2023-03-15');
+  assert.equal(statementDate(45000, { spreadsheet: true, date1904: true }), '2027-03-16');
+  assert.equal(statementDate(60, { spreadsheet: true }), '');
 });
 
 test('parses CSV files and XLSX worksheet dates on-device', async () => {
@@ -76,6 +97,12 @@ test('parses CSV files and XLSX worksheet dates on-device', async () => {
   xlsx.utils.book_append_sheet(book, xlsx.utils.aoa_to_sheet([['Date'],[new Date(2026,10,2)]]), 'Bank');
   const file = new File([xlsx.write(book, { bookType:'xlsx', type:'array' })], 'sample.xlsx');
   assert.equal(statementDate((await readStatement(file))[0].rows[1][0]), '2026-11-02');
+  const serialBook = xlsx.utils.book_new();
+  serialBook.Workbook = { WBProps: { date1904: true } };
+  xlsx.utils.book_append_sheet(serialBook, xlsx.utils.aoa_to_sheet([['Date'], [45000]]), 'Bank');
+  const [sheet] = await readStatement(new File([xlsx.write(serialBook, { bookType:'xlsx', type:'array' })], 'Serial.xlsx'));
+  assert.equal(sheet.date1904, true);
+  assert.equal(statementDate(sheet.rows[1][0], { ...sheet, spreadsheet: true }), '2027-03-16');
 });
 
 test('D1 sync authenticates requests and safely replays overlapping Shortcut and browser writes', async () => {

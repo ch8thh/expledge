@@ -77,7 +77,7 @@ export function TransactionList({ rows, edit }) {
       const Icon = row.type === 'credit' ? ArrowDownLeft : row.type === 'debit' ? ArrowUpRight : ArrowLeftRight;
       return <li key={row.id}><button onClick={() => edit(row)} className="transaction">
         <span className="icon-box"><Icon size={18}/></span>
-        <span className="transaction-copy"><strong>{row.merchant}</strong><small>{row.category} · {row.date.slice(8)}/{row.date.slice(5,7)}{row.isPendingSplit ? ' · Split pending' : ''}{row.isOutlier ? ' · One-off' : ''}</small></span>
+        <span className="transaction-copy"><strong>{row.merchant}</strong><small>{row.category} · <time dateTime={row.date}>{row.date.slice(8)}/{row.date.slice(5, 7)}/{row.date.slice(0, 4)}</time>{row.isPendingSplit ? ' · Split pending' : ''}{row.isOutlier ? ' · One-off' : ''}</small></span>
         <span className={'transaction-amount ' + (row.type === 'credit' ? 'good' : row.type === 'debit' ? 'danger' : 'muted')}>{row.type === 'credit' ? '+' : row.type === 'debit' ? '−' : ''}{inr(row.amount)}
           {row.myShareAmount != null && <small>{inr(row.myShareAmount)} mine</small>}</span>
         <ChevronRight size={14} className="muted"/>

@@ -1,7 +1,7 @@
 import { categorize, fingerprint, round } from './domain.js';
 
 const aliases = {
-  date: ['date','transaction date','txn date','tran date','posting date','transaction date and time','date time','value date','txn dt','tran dt','tran date time'],
+  date: ['transaction date','transaction date and time','transaction date time','txn date','txn date time','txn dt','tran date','tran date time','tran dt','date','date time','posting date','booking date','value date'],
   narration: ['narration','description','transaction details','particulars','remarks','transaction remarks','transaction description','txn description','details','txn particulars','transaction particulars','particular'],
   debit: ['withdrawal amt','withdrawal amount','withdrawal','withdrawals','debit','debit amount','debit amt','withdrawals dr','dr amount','dr','withdrawal dr','debit inr'],
   credit: ['deposit amt','deposit amount','deposit','deposits','credit','credit amount','credit amt','deposits cr','cr amount','cr','deposit cr','credit inr'],
@@ -21,7 +21,7 @@ export async function readStatement(file) {
   if (/\.xlsx$/i.test(file.name)) {
     const xlsx = await import('xlsx');
     const workbook = xlsx.read(await file.arrayBuffer(), { cellDates: true });
-    return workbook.SheetNames.map(name => ({ name, rows: xlsx.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: '', blankrows: false }) }));
+    return workbook.SheetNames.map(name => ({ name, date1904: Boolean(workbook.Workbook?.WBProps?.date1904), rows: xlsx.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: '', blankrows: false }) }));
   }
   if (!/\.csv$/i.test(file.name)) throw new Error('Choose a CSV or XLSX statement.');
   const { default: Papa } = await import('papaparse');
@@ -45,21 +45,42 @@ export function detect(rows, selected) {
   });
   return best;
 }
-export function statementDate(value) {
-  if (value instanceof Date && !isNaN(value)) {
-    return [value.getFullYear(), value.getMonth() + 1, value.getDate()].map((n,i) => String(n).padStart(i ? 2 : 4,'0')).join('-');
+const monthLabels = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+const dayInMillis = 86_400_000;
+
+function calendarDate(year, month, day) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return year > 0 && year <= 9999 && date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.toISOString().slice(0, 10) : '';
+}
+
+export function statementDate(value, { monthFirst = false, date1904 = false, spreadsheet = false } = {}) {
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    return calendarDate(value.getFullYear(), value.getMonth() + 1, value.getDate());
   }
   const text = String(value ?? '').trim();
-  const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T].*)?$/.exec(text);
-  const indian = /^(\d{1,2})[-/. ]([A-Za-z]{3,9}|\d{1,2})[-/. ](\d{2}|\d{4})(?:[ T].*)?$/.exec(text);
-  if (!iso && !indian) return '';
-  let [year, month, day] = iso ? iso.slice(1) : indian.slice(1).reverse();
-  if (/[a-z]/i.test(month)) month = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(month.slice(0,3).toLowerCase()) + 1;
-  year = Number(year) + (year.length === 2 ? 2000 : 0);
-  month = Number(month);
-  day = Number(day);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.toISOString().slice(0, 10) : '';
+  if ((spreadsheet && typeof value === 'number') || /^\d{5,7}(?:\.\d+)?$/.test(text)) {
+    const serial = Math.floor(Number(value));
+    if (!Number.isFinite(serial) || serial < (date1904 ? 0 : 1) || serial > 2_958_465 || (!date1904 && serial === 60)) return '';
+    const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 31);
+    const date = new Date(epoch + (serial - (!date1904 && serial > 60 ? 1 : 0)) * dayInMillis);
+    return calendarDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+  }
+  const dateText = text.replace(/(?:T|\s+)\d{1,2}:\d{2}.*$/i, '').trim();
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(dateText);
+  if (iso) return calendarDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const named = /^(?:(\d{1,2})[-/.\s]+([a-z]{3,9})|([a-z]{3,9})[-/.\s]+(\d{1,2}))[,.\s/-]+(\d{4}|\d{2})$/i.exec(dateText);
+  if (named) {
+    const [, firstDay, secondMonth, firstMonth, secondDay, year] = named;
+    const month = monthLabels.indexOf((firstMonth || secondMonth).slice(0, 3).toLowerCase()) + 1;
+    return calendarDate(Number(year) + (year.length === 2 ? 2000 : 0), month, Number(firstDay || secondDay));
+  }
+  const numeric = /^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})$/.exec(dateText);
+  if (!numeric) return '';
+  const [, first, second, year] = numeric;
+  const [day, month] = monthFirst ? [second, first] : [first, second];
+  return calendarDate(Number(year) + (year.length === 2 ? 2000 : 0), Number(month), Number(day));
 }
 function amount(value) {
   const text = String(value ?? '').trim();
@@ -71,7 +92,7 @@ function amount(value) {
   return match[2]?.toUpperCase() === 'DR' ? -Math.abs(magnitude) : magnitude;
 }
 
-export function prepareImport(matrix, line, columns, data, newestFirst, now = new Date()) {
+export function prepareImport(matrix, line, columns, data, newestFirst, now = new Date(), dateOptions) {
   const { date, narration, debit, credit, balance } = columns;
   if (date < 0 || narration < 0 || (debit < 0 && credit < 0)) throw new Error('Map Date, Narration and at least one amount column.');
   const selected = Object.values(columns).filter(i => i >= 0);
@@ -81,7 +102,7 @@ export function prepareImport(matrix, line, columns, data, newestFirst, now = ne
   let invalid = 0, duplicates = 0, latest = null;
   for (const cells of matrix.slice(line + 1)) {
     if (!cells.some(cell => String(cell).trim())) continue;
-    const key = statementDate(cells[date]);
+    const key = statementDate(cells[date], dateOptions);
     const rawNarration = String(cells[narration] ?? '').trim();
     const dr = Math.abs(amount(cells[debit]));
     const cr = Math.abs(amount(cells[credit]));
@@ -98,7 +119,7 @@ export function prepareImport(matrix, line, columns, data, newestFirst, now = ne
     known.add(row.hash);
     const candidates = data.transactions.filter(old => old.source !== 'statement'
       && (old.type === row.type || old.type === 'self_transfer') && Math.abs(round(old.amount - row.amount)) <= 1
-      && Math.abs(Date.parse(old.date) - Date.parse(key)) <= 86400000);
+      && Math.abs(Date.parse(old.date) - Date.parse(key)) <= dayInMillis);
     rows.push({ row, candidates });
   }
   return { rows, invalid, duplicates, latest };
