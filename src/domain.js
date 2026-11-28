@@ -26,6 +26,21 @@ export const today = (date = new Date()) => {
   const { year, month, day } = indiaDate(date);
   return [year, month, day].join('-');
 };
+const indiaClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+export const validTime = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+export const indiaTime = date => indiaClock.format(date);
+export function transactionTime(row) {
+  if (row.time !== undefined) return validTime(row.time) ? row.time : '';
+  if (row.source === 'statement') return '';
+  const date = new Date(row.timestamp);
+  return Number.isFinite(date.getTime()) && today(date) === row.date ? indiaTime(date) : '';
+}
+export function compareTransactions(a, b) {
+  return b.date.localeCompare(a.date) || transactionTime(b).localeCompare(transactionTime(a)) ||
+    b.timestamp.localeCompare(a.timestamp);
+}
 export function merchantName(raw) {
   const clean = String(raw).replace(/[\w.+-]+@[\w.-]+/g, '').replace(/\b[A-Z]{4}0[A-Z0-9]{6}\b/gi, '')
     .replace(/(\w)-(?=\d{6,})|(\d)-(?=[A-Za-z])/g, (_, word, digit) => (word || digit) + '/').split(/[\/|]+|\s+-\s+/)
@@ -64,7 +79,7 @@ export function parseShortcut(line, id, timestamp, rules, dateOverride) {
   const alias = Object.prototype.hasOwnProperty.call(aliases, code) ? aliases[code] : '';
   const note = (alias || code === 'c' ? rest.join(' ') : tail).trim();
   const classified = categorize(note, rules);
-  const row = { id, timestamp, date: dateOverride || today(new Date(timestamp)), type, amount,
+  const row = { id, timestamp, date: dateOverride || today(new Date(timestamp)), time: indiaTime(new Date(timestamp)), type, amount,
     myShareAmount: divisor ? round(amount / Number(divisor)) : null, category: alias && type === 'debit' ? alias : classified.category,
     merchant: note ? classified.merchant : type === 'credit' ? 'Money in' : alias || 'Unknown merchant',
     rawNarration: note || line, source: 'shortcut', isOutlier: false, isPendingSplit: Boolean(divisor) && round(amount / Number(divisor)) < amount };

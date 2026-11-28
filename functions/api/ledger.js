@@ -1,4 +1,4 @@
-import { apply, cleanCategoryName, defaults, normalize, parseShortcut, resolveCategory, validCategoryName } from '../../src/domain.js';
+import { apply, cleanCategoryName, defaults, normalize, parseShortcut, resolveCategory, validCategoryName, validTime } from '../../src/domain.js';
 
 const send = (payload, status = 200) => Response.json(payload, {
   status, headers: { 'Cache-Control': 'no-store' }
@@ -51,6 +51,7 @@ function browserOperation(operation, data, deleted) {
     if (!row || typeof row.id !== 'string' || !row.id || !/^\d{4}-\d\d-\d\d$/.test(row.date)
       || !['debit', 'credit', 'self_transfer'].includes(row.type) || !resolveCategory(settings, row.category)
       || !Number.isFinite(row.amount) || row.amount <= 0 || typeof row.timestamp !== 'string'
+      || (row.time != null && !validTime(row.time))
       || typeof row.merchant !== 'string' || typeof row.rawNarration !== 'string'
       || (row.myShareAmount != null && (!Number.isFinite(row.myShareAmount) || row.myShareAmount < 0 || row.myShareAmount > row.amount))) {
       throw new Error('Invalid transaction.');

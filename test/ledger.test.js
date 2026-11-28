@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { onRequestPost } from '../functions/api/ledger.js';
-import { apply, categorize, defaults, fingerprint, merchantName, parseShortcut } from '../src/domain.js';
-import { metrics } from '../src/finance.js';
+import { apply, categorize, defaults, fingerprint, merchantName, parseShortcut, transactionTime, compareTransactions } from '../src/domain.js';
+import { metrics, monthEnd } from '../src/finance.js';
 import { detect, mergeStatement, prepareImport, readStatement, statementDate } from '../src/importer.js';
 
 const timestamp = '2026-11-02T10:00:00.000Z';
@@ -81,6 +81,17 @@ test('imports transactions on their statement dates, preferring transaction date
   const review = prepareImport(rows, line, mapping, data(), false, new Date('2026-11-29T12:00:00Z'));
   assert.deepEqual(review.rows.map(item => item.row.date), ['2025-11-30', '2025-12-31', '2026-01-02']);
   assert.equal(review.invalid, 1);
+  assert.deepEqual(review.rows.map(item => item.row.time), [null, '23:50', '09:30']);
+  assert.equal(transactionTime({ timestamp, date: '2026-11-02', source: 'statement' }), '');
+  assert.equal(transactionTime(entry('150 f lunch')), '15:30');
+  assert.equal(transactionTime({ timestamp, date: '2026-11-02', source: 'manual' }), '15:30');
+  assert.equal(transactionTime({ timestamp, date: '2026-11-01', source: 'manual' }), '');
+  assert.deepEqual([{ ...entry('10'), time: '01:05' }, { ...entry('10'), time: '16:00' }]
+    .sort(compareTransactions).map(row => row.time), ['16:00', '01:05']);
+  assert.equal(monthEnd('2024-02'), '2024-02-29');
+  assert.equal(monthEnd('2026-11'), '2026-11-30');
+  const splitColumns = [['Transaction Date', 'Transaction Time', 'Narration', 'Debit'], ['02/01/2026', '12:05 AM', 'Shop', '300']];
+  assert.equal(prepareImport(splitColumns, 0, detect(splitColumns).mapping, data(), false).rows[0].row.time, '00:05');
   assert.equal(review.latest.date, '2026-01-02');
   assert.equal(metrics(data(review.rows.map(item => item.row)), '2025-12-31').spent, 250);
   assert.equal(statementDate('02/01/2026', { monthFirst: true }), '2026-02-01');

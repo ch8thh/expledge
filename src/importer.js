@@ -1,7 +1,8 @@
-import { categorize, fingerprint, round } from './domain.js';
+import { categorize, fingerprint, round, transactionTime, validTime } from './domain.js';
 
 const aliases = {
   date: ['transaction date','transaction date and time','transaction date time','txn date','txn date time','txn dt','tran date','tran date time','tran dt','date','date time','posting date','booking date','value date'],
+  time: ['transaction time','txn time','tran time','time'],
   narration: ['narration','description','transaction details','particulars','remarks','transaction remarks','transaction description','txn description','details','txn particulars','transaction particulars','particular'],
   debit: ['withdrawal amt','withdrawal amount','withdrawal','withdrawals','debit','debit amount','debit amt','withdrawals dr','dr amount','dr','withdrawal dr','debit inr'],
   credit: ['deposit amt','deposit amount','deposit','deposits','credit','credit amount','credit amt','deposits cr','cr amount','cr','deposit cr','credit inr'],
@@ -82,6 +83,34 @@ export function statementDate(value, { monthFirst = false, date1904 = false, spr
   const [day, month] = monthFirst ? [second, first] : [first, second];
   return calendarDate(Number(year) + (year.length === 2 ? 2000 : 0), Number(month), Number(day));
 }
+function clockTime(hour, minute) {
+  const time = String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
+  return validTime(time) ? time : null;
+}
+
+function statementTime(value, separate = false) {
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    const hour = value.getHours(), minute = value.getMinutes();
+    return separate || hour || minute || value.getSeconds() ? clockTime(hour, minute) : null;
+  }
+  const text = String(value ?? '').trim();
+  if (/^\d+\.\d+$/.test(text) || (separate && text === '0')) {
+    const number = Number(text);
+    const minutes = Math.floor((number % 1) * 1440 + 1e-6);
+    return minutes || separate ? clockTime(Math.floor(minutes / 60), minutes % 60) : null;
+  }
+  const match = (separate
+    ? /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?$/i
+    : /(?:T|\s)(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:\s*(am|pm))?/i).exec(text);
+  if (!match) return null;
+  let hour = Number(match[1]);
+  if (match[3]) {
+    if (hour < 1 || hour > 12) return null;
+    hour = hour % 12 + (match[3].toLowerCase() === 'pm' ? 12 : 0);
+  }
+  return clockTime(hour, Number(match[2]));
+}
+
 function amount(value) {
   const text = String(value ?? '').trim();
   if (!text || text === '-') return null;
@@ -93,7 +122,7 @@ function amount(value) {
 }
 
 export function prepareImport(matrix, line, columns, data, newestFirst, now = new Date(), dateOptions) {
-  const { date, narration, debit, credit, balance } = columns;
+  const { date, time, narration, debit, credit, balance } = columns;
   if (date < 0 || narration < 0 || (debit < 0 && credit < 0)) throw new Error('Map Date, Narration and at least one amount column.');
   const selected = Object.values(columns).filter(i => i >= 0);
   if (new Set(selected).size !== selected.length) throw new Error('Use a different column for each field.');
@@ -110,7 +139,8 @@ export function prepareImport(matrix, line, columns, data, newestFirst, now = ne
     const closing = amount(cells[balance]);
     if (!latest || key > latest.date || (key === latest.date && !newestFirst)) latest = { date: key, closing };
     const row = {
-      id: crypto.randomUUID(), timestamp: now.toISOString(), date: key, type: dr ? 'debit' : 'credit',
+      id: crypto.randomUUID(), timestamp: now.toISOString(), date: key,
+      time: statementTime(cells[time], true) ?? statementTime(cells[date]), type: dr ? 'debit' : 'credit',
       amount: round(dr || cr), myShareAmount: null, ...categorize(rawNarration, data.rules), rawNarration,
       source: 'statement', isOutlier: false, isPendingSplit: false
     };
@@ -127,7 +157,8 @@ export function prepareImport(matrix, line, columns, data, newestFirst, now = ne
 export function mergeStatement(row, old) {
   if (!old) return row;
   const myShareAmount = old.myShareAmount == null ? null : Math.min(old.myShareAmount, row.amount);
-  return { ...row, id: old.id, category: old.category === 'Uncategorized' ? row.category : old.category,
+  const time = row.time || (row.date === old.date ? transactionTime(old) : '') || null;
+  return { ...row, time, id: old.id, category: old.category === 'Uncategorized' ? row.category : old.category,
     type: old.type, myShareAmount, isOutlier: old.isOutlier,
     isPendingSplit: old.isPendingSplit && row.amount > myShareAmount };
 }

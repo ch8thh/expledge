@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CalendarDays, Cloud, House, List, Settings2, Upload } from 'lucide-react';
-import { metrics, monthName } from './finance.js';
+import { metrics, monthName, monthEnd } from './finance.js';
 import { useLedger } from './store.js';
 import { CashflowSummary, MonthlyBudget, RecentActivity, Transactions } from './views.jsx';
 import { BudgetForm, Import, Settings, TransactionEditor, TransactionForm } from './forms.jsx';
@@ -23,8 +23,13 @@ function App() {
   const [filter, setFilter] = useState('all');
   const [editor, setEditor] = useState(null);
   const [savedCount, setSavedCount] = useState(0);
+  const [spendMonth, setSpendMonth] = useState('');
   const { data, key, pending, status } = useLedger();
   const m = metrics(data);
+  const months = [...new Set([m.month, ...data.transactions.map(row => row.date.slice(0, 7))
+    .filter(month => /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month < m.month)])].sort().reverse();
+  const historical = Boolean(spendMonth && spendMonth !== m.month && months.includes(spendMonth));
+  const analytics = historical && tab === 'home' ? metrics(data, monthEnd(spendMonth)) : m;
   const uncategorized = data.transactions.filter(row => row.category === 'Uncategorized').length;
   function changeTheme(next) {
     setDarkMode(next);
@@ -56,10 +61,17 @@ function App() {
           <p role="status" className="entry-status">{savedCount > 0 && <span key={savedCount}>Transaction saved.</span>}</p>
         </section>
         <section className="home-analytics stack" aria-labelledby="home-analytics-title">
-          <div className="spread"><h2 id="home-analytics-title">Analytics</h2><span className="muted">{monthName(m.month)}</span></div>
-          <CashflowSummary m={m}/>
+          <div className="spread analytics-heading">
+            <h2 id="home-analytics-title">Analytics</h2>
+            <label className="field"><span>Spending month</span>
+              <select value={analytics.month} onChange={event => setSpendMonth(event.target.value === m.month ? '' : event.target.value)}>
+                {months.map(month => <option key={month} value={month}>{monthName(month)}</option>)}
+              </select>
+            </label>
+          </div>
+          <CashflowSummary m={analytics}/>
           <Suspense fallback={<p role="status" className="muted">Loading charts…</p>}>
-            <Analytics m={m} edit={row => setEditor({ row })}/>
+            <Analytics key={analytics.month} m={analytics} historical={historical} edit={row => setEditor({ row })}/>
           </Suspense>
         </section>
         <RecentActivity rows={data.transactions} edit={row => setEditor({ row })}

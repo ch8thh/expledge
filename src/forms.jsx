@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon } from 'lucide-react';
-import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, normalize, round, today } from './domain.js';
+import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
 import { commit, connect, sync } from './store.js';
@@ -43,12 +43,15 @@ export function TransactionForm({ row, initialType, rules, settings, onSaved, on
   function submit(event) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    const now = new Date();
+    const date = fields.get('date');
+    const time = fields.get('time') || (!row && date === today(now) ? indiaTime(now) : null);
     const amount = round(Number(fields.get('amount')));
     const myShareAmount = type === 'debit' && split ? round(Number(fields.get('share'))) : null;
     if (myShareAmount != null && myShareAmount > amount) { setError('Your share must be at most the full amount.'); return; }
     const result = {
-      id: row?.id || crypto.randomUUID(), timestamp: row?.timestamp || new Date().toISOString(), source: row?.source || 'manual',
-      date: fields.get('date'), type, amount, myShareAmount, category: selected, merchant: merchant.trim() || classified.merchant,
+      id: row?.id || crypto.randomUUID(), timestamp: row?.timestamp || now.toISOString(), source: row?.source || 'manual',
+      date, time, type, amount, myShareAmount, category: selected, merchant: merchant.trim() || classified.merchant,
       rawNarration: row?.source === 'statement' ? row.rawNarration : String(fields.get('note')).trim() || merchant.trim(),
       isOutlier: type === 'debit' && outlier, isPendingSplit: myShareAmount != null && pending && amount > myShareAmount
     };
@@ -59,7 +62,10 @@ export function TransactionForm({ row, initialType, rules, settings, onSaved, on
     onSaved();
   }
   const extraFields = <>
-    <Field name="Date"><input name="date" type="date" max={today()} required defaultValue={row?.date || today()}/></Field>
+    <div className="field-grid">
+      <Field name="Date"><input name="date" type="date" max={today()} required defaultValue={row?.date || today()}/></Field>
+      <Field name="Time (optional)"><input name="time" type="time" defaultValue={row ? transactionTime(row) : ''}/></Field>
+    </div>
     <Field name={row?.source === 'statement' ? 'Bank narration' : 'Note'}><input name="note" defaultValue={row?.rawNarration} readOnly={row?.source === 'statement'} maxLength={600}/></Field>
   </>;
   const expenseOptions = type === 'debit' && <>
@@ -282,7 +288,7 @@ export function Settings({ darkMode, changeTheme, balance, addCredit, data, trac
   </div>;
 }
 
-const mapperLabels = { date: 'Transaction date', narration: 'Narration', debit: 'Debit / withdrawal', credit: 'Credit / deposit', balance: 'Closing balance' };
+const mapperLabels = { date: 'Transaction date', time: 'Transaction time (optional)', narration: 'Narration', debit: 'Debit / withdrawal', credit: 'Credit / deposit', balance: 'Closing balance' };
 export function Import({ data }) {
   const [sheets, setSheets] = useState([]);
   const [sheet, setSheet] = useState(0);
@@ -297,7 +303,7 @@ export function Import({ data }) {
   const matrix = sheets[sheet]?.rows;
   function configure(rows, line) {
     const inferred = detect(rows, line);
-    setMapping({ ...inferred, mapping: { date: -1, narration: -1, debit: -1, credit: -1, balance: -1, ...inferred.mapping } });
+    setMapping({ ...inferred, mapping: { date: -1, time: -1, narration: -1, debit: -1, credit: -1, balance: -1, ...inferred.mapping } });
     setPreview(null);
     setDecisions({});
     setMessage('');
@@ -371,7 +377,7 @@ export function Import({ data }) {
       {datedRows.length > 0 && <details open>
         <summary>Check transaction dates{preview.rows.length > datedRows.length ? ' (first ' + datedRows.length + ')' : ''}</summary>
         <ul className="stack tight">{datedRows.map(({ row }) => <li className="spread" key={row.id}>
-          <span>{row.merchant}</span><time dateTime={row.date}>{row.date}</time>
+          <span>{row.merchant}</span><time dateTime={row.time ? row.date + 'T' + row.time : row.date}>{row.date}{row.time ? ' · ' + row.time : ''}</time>
         </li>)}</ul>
       </details>}
       {canCalibrate && <label className="check"><input type="checkbox" checked={calibrate} onChange={e => setCalibrate(e.target.checked)}/>Set closing balance to {inr(preview.latest.closing)} as of {date}</label>}

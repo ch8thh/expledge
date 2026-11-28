@@ -7,7 +7,7 @@ const axis = { fill: 'var(--muted)', fontSize: 10 };
 const tooltip = { background: 'var(--surface)', border: '1px solid var(--field-border)', borderRadius: '12px', color: 'var(--ink)' };
 const currencyAxis = n => n >= 1000 ? '₹' + Math.round(n / 1000) + 'k' : '₹' + n;
 
-export default function Analytics({ m, edit }) {
+export default function Analytics({ m, historical, edit }) {
   const [category, setCategory] = useState('');
   const toggle = name => setCategory(current => current === name ? '' : name);
   return <div className="analytics-grid">
@@ -35,12 +35,12 @@ export default function Analytics({ m, edit }) {
         <Tooltip contentStyle={tooltip} labelStyle={{ color: 'var(--ink)' }} formatter={inr} labelFormatter={n => 'Day ' + n}/><ReferenceLine y={m.spent / m.day} stroke="var(--warning)" strokeDasharray="4 4"/>
         <Bar dataKey="spend" name="Spend" fill="var(--chart-actual)" radius={[3,3,0,0]} isAnimationActive={false}/></BarChart>
     </Chart>
-    <Chart title="Cumulative spend" caption="Solid blue actual · dashed blue forecast · grey budget pace">
+    <Chart title="Cumulative spend" caption={historical ? undefined : "Solid blue actual · dashed blue forecast · grey budget pace"}>
       <LineChart data={m.timeline}><CartesianGrid stroke="var(--border)" vertical={false}/><XAxis dataKey="day" tick={axis} interval={4}/><YAxis width={45} tick={axis} tickFormatter={currencyAxis}/>
         <Tooltip contentStyle={tooltip} labelStyle={{ color: 'var(--ink)' }} formatter={inr} labelFormatter={n => 'Day ' + n}/>
-        <Line dataKey="pace" name="Ideal budget pace" stroke="var(--muted)" dot={false} isAnimationActive={false}/>
+        {!historical && <Line dataKey="pace" name="Ideal budget pace" stroke="var(--muted)" dot={false} isAnimationActive={false}/>}
         <Line dataKey="actual" name="Actual" stroke="var(--chart-actual)" strokeWidth={2} dot={false} isAnimationActive={false}/>
-        <Line dataKey="projected" name="Forecast" stroke="var(--chart-forecast)" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false}/>
+        {!historical && <Line dataKey="projected" name="Forecast" stroke="var(--chart-forecast)" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false}/>}
       </LineChart>
     </Chart>
     <section className="card stack"><h2>Average daily spend</h2><div className="budget-detail">
@@ -56,7 +56,7 @@ export default function Analytics({ m, edit }) {
   </div>;
 }
 function Chart({ title, caption, children }) {
-  return <section className="card stack"><h2>{title}</h2><p className="muted">{caption}</p>
+  return <section className="card stack"><h2>{title}</h2>{caption && <p className="muted">{caption}</p>}
     <div className="chart"><ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer></div>
   </section>;
 }

@@ -3,6 +3,12 @@ import { afterCalibration, flow, normalize, round, spend, today } from './domain
 export const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 });
 export const inr = value => money.format(value);
 export const monthName = month => new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + '-01T00:00:00Z'));
+export function monthEnd(month) {
+  const [year, number] = month.split('-').map(Number);
+  const date = new Date(0);
+  date.setUTCFullYear(year, number, 0);
+  return date.toISOString().slice(0, 10);
+}
 const sum = (rows, value) => round(rows.reduce((total, row) => total + value(row), 0));
 
 export function metrics(data, date = today()) {

@@ -260,3 +260,5 @@ dialog::backdrop { background: var(--backdrop); }
 .theme-setting input::before { content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); }
 .theme-setting input:checked { border-color: var(--accent); background: var(--accent); }
 .theme-setting input:checked::before { justify-self: end; background: var(--page); }
+
+.analytics-heading { align-items: end; flex-wrap: wrap; }

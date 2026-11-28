@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, ChevronRight, Users, TrendingUp } from 'lucide-react';
-import { categories } from './domain.js';
+import { categories, compareTransactions, transactionTime } from './domain.js';
 import { inr } from './finance.js';
 
 const colors = ['#79c9ae','#94a8e1','#e3af72','#ba9fda','#81b9cd','#d896a5','#a8bb7c','#71717a'];
@@ -63,7 +63,7 @@ export function CashflowSummary({ m }) {
 }
 
 export function RecentActivity({ rows, edit, openTransactions }) {
-  const recent = [...rows].sort((a, b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp)).slice(0, 5);
+  const recent = [...rows].sort(compareTransactions).slice(0, 5);
   return <section className="activity" aria-labelledby="activity-title">
     <div className="spread"><h2 id="activity-title">Recent activity</h2><button className="text-button" onClick={openTransactions}>View all <ChevronRight size={15}/></button></div>
     <TransactionList rows={recent} edit={edit}/>
@@ -73,11 +73,12 @@ export function RecentActivity({ rows, edit, openTransactions }) {
 export function TransactionList({ rows, edit }) {
   if (!rows.length) return <Empty>No transactions here yet.</Empty>;
   return <ul className="transaction-list">
-    {[...rows].sort((a,b) => b.date.localeCompare(a.date) || b.timestamp.localeCompare(a.timestamp)).map(row => {
+    {[...rows].sort(compareTransactions).map(row => {
+      const time = transactionTime(row);
       const Icon = row.type === 'credit' ? ArrowDownLeft : row.type === 'debit' ? ArrowUpRight : ArrowLeftRight;
       return <li key={row.id}><button onClick={() => edit(row)} className="transaction">
         <span className="icon-box"><Icon size={18}/></span>
-        <span className="transaction-copy"><strong>{row.merchant}</strong><small>{row.category} · <time dateTime={row.date}>{row.date.slice(8)}/{row.date.slice(5, 7)}/{row.date.slice(0, 4)}</time>{row.isPendingSplit ? ' · Split pending' : ''}{row.isOutlier ? ' · One-off' : ''}</small></span>
+        <span className="transaction-copy"><strong>{row.merchant}</strong><small>{row.category} · <time dateTime={time ? row.date + 'T' + time : row.date}>{row.date.slice(8)}/{row.date.slice(5, 7)}/{row.date.slice(0, 4)}{time ? ' · ' + time : ''}</time>{row.isPendingSplit ? ' · Split pending' : ''}{row.isOutlier ? ' · One-off' : ''}</small></span>
         <span className={'transaction-amount ' + (row.type === 'credit' ? 'good' : row.type === 'debit' ? 'danger' : 'muted')}>{row.type === 'credit' ? '+' : row.type === 'debit' ? '−' : ''}{inr(row.amount)}
           {row.myShareAmount != null && <small>{inr(row.myShareAmount)} mine</small>}</span>
         <ChevronRight size={14} className="muted"/>
