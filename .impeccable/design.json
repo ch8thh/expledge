@@ -186,8 +186,8 @@
       "name": "Primary button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Opens the transaction editor from the page header.",
-      "html": "<button class=\"ds-primary\" type=\"button\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg> Add transaction</button>",
+      "description": "Saves an edited transaction or confirms a form action.",
+      "html": "<button class=\"ds-primary\" type=\"button\">Save changes</button>",
       "css": ".ds-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border-radius: 11px; font: 640 13px system-ui, sans-serif; cursor: pointer; border: 0; background: var(--accent, #243ea5); color: white; } .ds-primary:focus-visible { outline: 2px solid var(--accent, #243ea5); outline-offset: 2px; } .ds-primary:disabled { opacity: .45; cursor: default; }"
     },
     {
@@ -249,6 +249,6 @@
   ],
   "narrative": {
     "northStar": "Budget Dispatch",
-    "overview": "Budget Dispatch opens with what the user can safely spend today. The monthly budget scale shows how much of the limit is used. The cashflow summary and recent activity are visible on the overview, with a quick add action in the page header. Settings masks the available balance until the user enters a PIN."
+    "overview": "Budget Dispatch opens with an inline transaction form, with analytics and recent activity below. Monthly budget has its own page for safe daily spending, limits, and forecasts. Settings masks the available balance until the user enters a PIN."
   }
 }

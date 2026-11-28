@@ -125,10 +125,25 @@ dialog::backdrop { background: #17243f66; }
 .brand { font-size: 22px; }
 .brand-mark { background: var(--dispatch); color: white; width: 34px; height: 34px; }
 .sync-status { color: var(--accent); font-weight: 650; }
-.page-title { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
-.page-title h1 { font-family: Barlow, system-ui, sans-serif; font-size: clamp(32px, 5vw, 54px); line-height: 1; }
-.page-title p { margin-top: 9px; }
-.dispatch { display: grid; gap: 24px; align-items: start; }
+.page-title { margin-bottom: 22px; }
+.page-title h1, .entry-panel h1 { font-family: Barlow, system-ui, sans-serif; font-size: clamp(32px, 5vw, 54px); line-height: 1; }
+.page-title p { margin-top: 9px; color: var(--muted); }
+.home, .monthly-budget { display: grid; gap: 24px; align-items: start; }
+.entry-panel { background: var(--dispatch); color: white; border-radius: 16px; padding: clamp(18px, 4vw, 32px); }
+.entry-panel h1 { margin-bottom: 18px; }
+.entry-panel .field > span { color: #eef1ff; }
+.entry-panel input:not([type=checkbox]), .entry-panel select { color: var(--ink); }
+.entry-panel input::placeholder { color: var(--muted); opacity: 1; }
+.button.entry-save { background: var(--lime); color: var(--ink); }
+.entry-panel :focus-visible, .allowance .entry-save:focus-visible { outline-color: var(--lime); }
+.entry-panel .danger { color: #ffc0ce; }
+.entry-status { color: #eef1ff; }
+.entry-status:not(:empty) { margin-top: 8px; }
+.transaction-details summary { cursor: pointer; min-height: 44px; padding-block: 11px; }
+.transaction-details[open] > .stack { padding-bottom: 8px; }
+#spending-limits { scroll-margin-top: 90px; }
+.home-analytics > .spread h2 { font: 700 28px/1 Barlow, system-ui, sans-serif; }
+.analytics-grid { display: grid; gap: 13px; min-width: 0; }
 .allowance {
   min-width: 0;
   display: grid;
@@ -150,8 +165,6 @@ dialog::backdrop { background: #17243f66; }
   overflow-wrap: anywhere;
 }
 .allowance p, .allowance-scale { color: #eef1ff; }
-.allowance-action { color: var(--ink); background: var(--lime); margin-top: 8px; }
-.allowance-action:focus-visible { outline-color: white; }
 .allowance-scale { display: grid; gap: 10px; width: 100%; margin-top: 12px; }
 .allowance .track { height: 10px; background: #ffffff38; color: var(--lime); }
 .allowance .track.warn { color: #ffe0a6; }
@@ -163,25 +176,19 @@ dialog::backdrop { background: #17243f66; }
 .activity > .spread { margin-bottom: 9px; }
 .activity h2 { font-size: 23px; }
 .activity .text-button { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.activity-empty { background: white; border-radius: 14px; padding: 24px; display: grid; justify-items: start; gap: 9px; }
-.activity-empty h3 { font-weight: 700; }
-.activity-empty p { color: var(--muted); margin-bottom: 6px; }
 .transaction:hover, .button.subtle:hover { background: #e8edfa; }
-.layout:not(:has(.dispatch)) > .stack { max-width: 850px; }
+.layout > .stack { max-width: 850px; }
 .nav button[aria-current] { background: #e8edfa; }
 .budget-detail { grid-template-columns: 1fr; }
 @media (max-width: 599px) {
   .header-inner, .layout { padding-inline: 16px; }
-  .dispatch { gap: 14px; }
-  .add-detail { display: none; }
 }
 @media (min-width: 900px) {
   body { padding-left: 226px; }
+  .monthly-budget { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .analytics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .header-inner, .layout { padding-inline: clamp(28px, 4vw, 64px); }
   .layout { padding-top: 36px; padding-bottom: 64px; }
-  .dispatch { grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); gap: 15px 24px; }
-  .dispatch > :not(.activity) { grid-column: 1; }
-  .dispatch .activity { grid-area: 1 / 2 / span 3; }
   .nav { inset: 68px auto 0 0; width: 226px; border-top: 0; border-right: 1px solid var(--border); }
   .nav > div { display: grid; grid-template-columns: 1fr; gap: 5px; padding: 24px 16px; }
   .nav button { height: 48px; flex-direction: row; justify-content: start; padding-inline: 12px; gap: 12px; border-radius: 9px; font-size: 14px; }

@@ -1,26 +1,27 @@
 import { lazy, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ChartNoAxesColumnIncreasing, Plus, Cloud, LayoutDashboard, List, Settings2, Upload, Wallet } from 'lucide-react';
+import { CalendarDays, Cloud, House, List, Settings2, Upload, Wallet } from 'lucide-react';
 import { metrics, monthName } from './finance.js';
 import { useLedger } from './store.js';
-import { Dashboard, Transactions } from './views.jsx';
-import { Import, Settings, TransactionForm } from './forms.jsx';
+import { CashflowSummary, MonthlyBudget, RecentActivity, Transactions } from './views.jsx';
+import { BudgetForm, Import, Settings, TransactionEditor, TransactionForm } from './forms.jsx';
 import './style.css';
 
 const Analytics = lazy(() => import('./analytics.jsx'));
 
 const tabs = [
-  ['dashboard', 'Overview', 'Overview', LayoutDashboard],
+  ['home', 'Home', 'New transaction', House],
   ['transactions', 'Transactions', 'Transactions', List],
-  ['analytics', 'Analytics', 'Analytics', ChartNoAxesColumnIncreasing],
+  ['budget', 'Monthly budget', 'Monthly budget', CalendarDays],
   ['import', 'Import', 'Import statement', Upload],
   ['settings', 'Settings', 'Settings & Rules', Settings2]
 ];
 
 function App() {
-  const [tab, setTab] = useState('dashboard');
+  const [tab, setTab] = useState('home');
   const [filter, setFilter] = useState('all');
   const [editor, setEditor] = useState(null);
+  const [savedCount, setSavedCount] = useState(0);
   const { data, key, pending, status } = useLedger();
   const m = metrics(data);
   const uncategorized = data.transactions.filter(row => row.category === 'Uncategorized').length;
@@ -36,14 +37,32 @@ function App() {
       </button>
     </div></header>
     <main className="layout" id="main">
-      <div className="page-title"><div><h1>{tabs.find(([id]) => id === tab)[2]}</h1>{['dashboard','analytics'].includes(tab) && <p>{monthName(m.month)}</p>}</div><button className="button primary add-transaction" aria-label="Add transaction" onClick={() => setEditor({})}><Plus size={19}/> <span>Add<span className="add-detail"> transaction</span></span></button></div>
-      {tab === 'dashboard' && <Dashboard rows={data.transactions} edit={row => setEditor({ row })} addExpense={() => setEditor({})} openTransactions={() => { setFilter('all'); navigate('transactions'); }} m={m} settings={data.settings}
-        openSettings={() => navigate('settings')}
-        openSplits={() => { setFilter('pending'); navigate('transactions'); }}/>}
+      {tab !== 'home' && <div className="page-title">
+        <h1>{tabs.find(([id]) => id === tab)[2]}</h1>
+        {tab === 'budget' && <p>{monthName(m.month)}</p>}
+      </div>}
+      {tab === 'home' && <div className="home">
+        <section className="entry-panel" aria-labelledby="new-transaction-title">
+          <h1 id="new-transaction-title">New transaction</h1>
+          <TransactionForm key={savedCount} inline rules={data.rules} settings={data.settings}
+            onSaved={() => setSavedCount(count => count + 1)}/>
+          <p role="status" className="entry-status">{savedCount > 0 && <span key={savedCount}>Transaction saved.</span>}</p>
+        </section>
+        <section className="home-analytics stack" aria-labelledby="home-analytics-title">
+          <div className="spread"><h2 id="home-analytics-title">Analytics</h2><span className="muted">{monthName(m.month)}</span></div>
+          <CashflowSummary m={m}/>
+          <Suspense fallback={<p role="status" className="muted">Loading charts…</p>}>
+            <Analytics m={m} edit={row => setEditor({ row })}/>
+          </Suspense>
+        </section>
+        <RecentActivity rows={data.transactions} edit={row => setEditor({ row })}
+          openTransactions={() => { setFilter('all'); navigate('transactions'); }}/>
+      </div>}
       {tab === 'transactions' && <Transactions data={data} filter={filter} setFilter={setFilter} edit={row => setEditor({ row })}/>}
-      {tab === 'analytics' && <Suspense fallback={<p role="status" className="muted">Loading charts…</p>}>
-        <Analytics m={m} edit={row => setEditor({ row })}/>
-      </Suspense>}
+      {tab === 'budget' && <div className="monthly-budget">
+        <MonthlyBudget m={m} settings={data.settings} openSplits={() => { setFilter('pending'); navigate('transactions'); }}/>
+        <BudgetForm settings={data.settings}/>
+      </div>}
       {tab === 'import' && <Import data={data}/>}
       {tab === 'settings' && <Settings balance={m.balance} addCredit={() => setEditor({ initialType: 'credit' })} data={data} trackerKey={key} status={status}/>}
     </main>
@@ -52,7 +71,7 @@ function App() {
         <span><Icon size={20}/>{id === 'transactions' && uncategorized > 0 && <b aria-label={uncategorized + ' uncategorized'}>{uncategorized > 99 ? '99+' : uncategorized}</b>}</span>{label}
       </button>)}
     </div></nav>
-    {editor && <TransactionForm {...editor} rules={data.rules} settings={data.settings} close={() => setEditor(null)}/>}
+    {editor && <TransactionEditor {...editor} rules={data.rules} settings={data.settings} close={() => setEditor(null)}/>}
   </>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

@@ -89,7 +89,7 @@ components:
 
 ## Overview
 
-**Budget Dispatch** opens with what the user can safely spend today. The monthly budget scale shows how much of the limit is used. The cashflow summary and recent activity are visible on the overview, with a quick add action in the page header. Settings masks the available balance until the user enters a PIN.
+**Budget Dispatch** opens with an inline transaction form. The home page shows spending analytics and recent activity below it. Monthly budget has its own page for the safe daily allowance, spending limits, and forecast. Settings masks the available balance until the user enters a PIN.
 
 ## Colors
 
@@ -101,7 +101,7 @@ Set the allowance and page titles in self-hosted Barlow Bold. Use system text el
 
 ## Layout
 
-At 900px and above, place navigation in a rail and recent activity beside the allowance and cashflow summary. Below 900px, use bottom navigation and place activity directly below the cashflow summary. Below 600px, shorten the transaction action to “Add” and retain its full accessible label.
+At 900px and above, place navigation in a rail and lay out charts and budget controls in two columns. Below 900px, use bottom navigation and stack those sections. Keep the transaction form first at every width.
 
 ## Elevation & Depth
 
@@ -109,4 +109,4 @@ Use color and single rules to distinguish surfaces. The cashflow summary shares 
 
 ## Components
 
-Keep transaction rows divided by single rules. Use white panels for balance controls, reports, and form groups. Keep the add-transaction action in the page header at all widths.
+Keep transaction rows divided by single rules. Use white panels for balance controls, reports, and form groups. Use a blue panel with a lime save action for transaction entry. Keep optional details collapsed on Home.

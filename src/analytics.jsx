@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { inr, monthName } from './finance.js';
+import { inr } from './finance.js';
 import { categoryColor, Empty, TransactionList } from './views.jsx';
 
 const axis = { fill: '#51617a', fontSize: 10 };
@@ -10,8 +10,8 @@ const currencyAxis = n => n >= 1000 ? '₹' + Math.round(n / 1000) + 'k' : '₹'
 export default function Analytics({ m, edit }) {
   const [category, setCategory] = useState('');
   const toggle = name => setCategory(current => current === name ? '' : name);
-  return <div className="stack">
-    <section className="card stack"><div className="spread"><h2>Spend by category</h2><span className="muted">{monthName(m.month)}</span></div>
+  return <div className="analytics-grid">
+    <section className="card stack"><h2>Spend by category</h2>
       {m.breakdown.length ? <>
         <div className="donut" aria-label="Category breakdown">
           <ResponsiveContainer width="100%" height="100%">
@@ -35,7 +35,7 @@ export default function Analytics({ m, edit }) {
         <Tooltip contentStyle={tooltip} formatter={inr} labelFormatter={n => 'Day ' + n}/><ReferenceLine y={m.spent / m.day} stroke="#985908" strokeDasharray="4 4"/>
         <Bar dataKey="spend" name="Spend" fill="#243ea5" radius={[3,3,0,0]} isAnimationActive={false}/></BarChart>
     </Chart>
-    <Chart title="Cumulative spend" caption="Green actual · dashed blue forecast · grey budget pace">
+    <Chart title="Cumulative spend" caption="Solid blue actual · dashed blue forecast · grey budget pace">
       <LineChart data={m.timeline}><CartesianGrid stroke="#d7dfea" vertical={false}/><XAxis dataKey="day" tick={axis} interval={4}/><YAxis width={45} tick={axis} tickFormatter={currencyAxis}/>
         <Tooltip contentStyle={tooltip} formatter={inr} labelFormatter={n => 'Day ' + n}/>
         <Line dataKey="pace" name="Ideal budget pace" stroke="#71717a" dot={false} isAnimationActive={false}/>

@@ -22,7 +22,13 @@ export function Dialog({ title, close, children, initialFocus }) {
     <div className="dialog-inner"><div className="spread"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label="Close" onClick={close}><X size={20}/></button></div>{children}</div>
   </dialog>;
 }
-export function TransactionForm({ row, initialType, rules, settings, close }) {
+export function TransactionEditor({ row, close, ...props }) {
+  return <Dialog title={row ? 'Edit transaction' : 'New transaction'} close={close}>
+    <TransactionForm {...props} row={row} onSaved={close} onDeleted={close}/>
+  </Dialog>;
+}
+
+export function TransactionForm({ row, initialType, rules, settings, onSaved, onDeleted, inline = false }) {
   const [type, setType] = useState(row?.type || initialType || 'debit');
   const [merchant, setMerchant] = useState(row?.merchant || '');
   const [category, setCategory] = useState(row?.category || '');
@@ -50,45 +56,52 @@ export function TransactionForm({ row, initialType, rules, settings, close }) {
     const rule = learn && selected !== 'Uncategorized' && normalize(result.merchant)
       ? { keyword: result.merchant, category: selected, cleanMerchantName: result.merchant } : undefined;
     commit({ rows: [result], rule, newCredits: !row && type === 'credit' ? [result] : [] });
-    close();
+    onSaved();
   }
-  return <Dialog title={row ? 'Edit transaction' : 'New transaction'} close={close}>
-    {confirmDelete ? <div className="stack">
+  const extraFields = <>
+    <Field name="Date"><input name="date" type="date" max={today()} required defaultValue={row?.date || today()}/></Field>
+    <Field name={row?.source === 'statement' ? 'Bank narration' : 'Note'}><input name="note" defaultValue={row?.rawNarration} readOnly={row?.source === 'statement'} maxLength={600}/></Field>
+  </>;
+  const expenseOptions = type === 'debit' && <>
+    <label className="check"><input type="checkbox" checked={outlier} onChange={e => setOutlier(e.target.checked)}/>One-off expense · exclude from recurring run rate</label>
+    <label className="check"><input type="checkbox" checked={split} onChange={e => setSplit(e.target.checked)}/>Split expense</label>
+    {split && <>
+      <Field name="My actual share (₹)"><input name="share" inputMode="decimal" type="number" min="0" step=".01" required defaultValue={row?.myShareAmount}/></Field>
+      <label className="check"><input type="checkbox" checked={pending} onChange={e => setPending(e.target.checked)}/>Pending settlement</label>
+    </>}
+  </>;
+  return confirmDelete ? <div className="stack">
       <p>Delete {row.merchant} ({inr(row.amount)})? This removes it from your transactions and updates your totals.</p>
       <div className="actions">
         <button type="button" className="button subtle" onClick={() => setConfirmDelete(false)}>Keep transaction</button>
         <button type="button" className="button delete-expense" onClick={() => {
           commit({ deleteTransaction: row.id });
-          close();
+          onDeleted();
         }}>Delete transaction</button>
       </div>
-    </div> : <form className="stack" onSubmit={submit}>
-      <Field name="Type"><select value={type} onChange={e => setType(e.target.value)}><option value="debit">Debit · money out</option><option value="credit">Credit · money in</option><option value="self_transfer">Self-transfer · ignored</option></select></Field>
+    </div> : <form className="stack" onSubmit={submit} onInvalid={event => {
+      const details = event.target.closest('details');
+      if (details) details.open = true;
+    }}>
       <div className="field-grid">
-        <Field name="Amount (₹)"><input name="amount" inputMode="decimal" type="number" min=".01" step=".01" required defaultValue={row?.amount}/></Field>
-        <Field name="Date"><input name="date" type="date" max={today()} required defaultValue={row?.date || today()}/></Field>
+        <Field name="Amount (₹)"><input name="amount" inputMode="decimal" type="number" min=".01" step=".01" required defaultValue={row?.amount} placeholder={inline ? '0.00' : undefined}/></Field>
+        <Field name="Type"><select value={type} onChange={e => setType(e.target.value)}><option value="debit">Expense</option><option value="credit">Credit</option><option value="self_transfer">Self-transfer</option></select></Field>
+        <Field name="Merchant or payee"><input value={merchant} onChange={e => setMerchant(e.target.value)} placeholder="e.g. Zomato" maxLength={180}/></Field>
+        <Field name="Category"><Category options={categoryNames(settings)} value={selected} onChange={setCategory}/></Field>
       </div>
-      <Field name="Merchant or payee"><input value={merchant} onChange={e => setMerchant(e.target.value)} placeholder="e.g. Zomato" maxLength={180}/></Field>
-      <Field name={row?.source === 'statement' ? 'Bank narration' : 'Note'}><input name="note" defaultValue={row?.rawNarration} readOnly={row?.source === 'statement'} maxLength={600}/></Field>
-      <Field name="Category"><Category options={categoryNames(settings)} value={selected} onChange={setCategory}/></Field>
+      {inline ? <details className="transaction-details">
+        <summary>More details</summary>
+        <div className="stack">{extraFields}{expenseOptions}</div>
+      </details> : <>{extraFields}{expenseOptions}</>}
       {normalize(merchant) && selected !== 'Uncategorized' && <label className="check"><input type="checkbox" checked={learn} onChange={e => setLearn(e.target.checked)}/>Always categorize {merchant} as {selected}</label>}
-      {type === 'debit' && <>
-        <label className="check"><input type="checkbox" checked={outlier} onChange={e => setOutlier(e.target.checked)}/>One-off expense · exclude from recurring run rate</label>
-        <label className="check"><input type="checkbox" checked={split} onChange={e => setSplit(e.target.checked)}/>Split expense</label>
-        {split && <>
-          <Field name="My actual share (₹)"><input name="share" inputMode="decimal" type="number" min="0" step=".01" required defaultValue={row?.myShareAmount}/></Field>
-          <label className="check"><input type="checkbox" checked={pending} onChange={e => setPending(e.target.checked)}/>Pending settlement</label>
-        </>}
-      </>}
       {error && <p role="alert" className="danger">{error}</p>}
       <div className="actions">
-        <button className="button primary">Save transaction</button>
+        <button className={'button ' + (inline ? 'entry-save' : 'primary')}>Save transaction</button>
         {row && <button type="button" className="button delete-expense" onClick={() => setConfirmDelete(true)}>
           <Trash2 size={16} aria-hidden="true"/> Delete transaction
         </button>}
       </div>
-    </form>}
-  </Dialog>;
+    </form>;
 }
 function Calibrate({ balance, close }) {
   return <Dialog title="Recalibrate balance" close={close}>
@@ -159,6 +172,20 @@ function BalanceSettings({ balance, addCredit }) {
   </section>;
 }
 
+export function BudgetForm({ settings }) {
+  const options = categoryNames(settings);
+  return <form id="spending-limits" key={JSON.stringify([settings.monthlyBudget,settings.categoryBudgets])} className="card stack" onSubmit={e => {
+      e.preventDefault();
+      const fields = new FormData(e.currentTarget);
+      commit({ settings: { monthlyBudget: round(Number(fields.get('monthlyBudget'))), categoryBudgets: Object.fromEntries(options.map(name => [name, round(Number(fields.get('budget:' + name)))]).filter(([,value]) => value > 0)) } });
+    }}>
+      <h2>Set spending limits</h2>
+      <Field name="Overall spend limit (₹)"><input name="monthlyBudget" inputMode="decimal" type="number" min="0" step=".01" defaultValue={settings.monthlyBudget || ''}/></Field>
+      <div className="field-grid">{options.map(name => <Field name={name + ' (₹)'} key={name}><input name={'budget:' + name} inputMode="decimal" type="number" min="0" step=".01" defaultValue={Object.hasOwn(settings.categoryBudgets, name) ? settings.categoryBudgets[name] : ''}/></Field>)}</div>
+      <button className="button primary">Save budgets</button>
+    </form>;
+}
+
 export function Settings({ balance, addCredit, data, trackerKey, status }) {
   const { settings, rules } = data;
   const [connection, setConnection] = useState('');
@@ -202,16 +229,6 @@ export function Settings({ balance, addCredit, data, trackerKey, status }) {
         <button className="button subtle">Add category</button>
       </form>
     </section>
-    <form key={JSON.stringify([settings.monthlyBudget,settings.categoryBudgets])} className="card stack" onSubmit={e => {
-      e.preventDefault();
-      const fields = new FormData(e.currentTarget);
-      commit({ settings: { monthlyBudget: round(Number(fields.get('monthlyBudget'))), categoryBudgets: Object.fromEntries(options.map(name => [name, round(Number(fields.get('budget:' + name)))]).filter(([,value]) => value > 0)) } });
-    }}>
-      <h2>Monthly budgets</h2>
-      <Field name="Overall spend limit (₹)"><input name="monthlyBudget" inputMode="decimal" type="number" min="0" step=".01" defaultValue={settings.monthlyBudget || ''}/></Field>
-      <div className="field-grid">{options.map(name => <Field name={name + ' (₹)'} key={name}><input name={'budget:' + name} inputMode="decimal" type="number" min="0" step=".01" defaultValue={Object.hasOwn(settings.categoryBudgets, name) ? settings.categoryBudgets[name] : ''}/></Field>)}</div>
-      <button className="button primary">Save budgets</button>
-    </form>
     <section className="card stack">
       <h2>Recurring monthly bills</h2>
       {settings.recurringTemplates.map(item => <div key={item.id} className="spread"><span>{item.name} <small className="muted">· Day {item.day}</small></span><strong>{inr(item.amount)}</strong>
