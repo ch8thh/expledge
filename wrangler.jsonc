@@ -1,0 +1,12 @@
+{
+  "name": "ledger-expense-tracker",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-11",
+  "d1_databases": [
+    {
+      "binding": "LEDGER_DB",
+      "database_name": "ledger-expense-tracker",
+      "database_id": "4530bf0f-07a7-43d5-9181-b05dd44dc689"
+    }
+  ]
+}

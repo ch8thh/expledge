@@ -35,7 +35,7 @@ async function request(action, operation) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45000);
   try {
-    const result = await fetch('/api/sheets', {
+    const result = await fetch('/api/ledger', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, operation, key: state.key }), signal: controller.signal
     });

@@ -21,7 +21,7 @@ Ledger combines shorthand iPhone expense logging with on-device import of Indian
 ## Operating Context
 
 - Users can log entries in the web app or through an Apple Shortcut. Both paths queue unsynced entries. The Shortcut uses a file-backed outbox and preserves entry IDs and timestamps on retry.
-- The original implementation uses a private Google Sheet as the source of truth for transactions, rules, and settings. The web app connects through a same-origin Cloudflare Pages Function. The Shortcut connects directly to Google Apps Script.
+- Cloudflare D1 stores transactions, rules, and settings. The web app and Shortcut use the same Cloudflare Pages Function, authenticated with a tracker key for the personal deployment.
 - Users can recalibrate against their actual bank balance and review suggested matches when importing CSV or XLSX statements. Imports support common Indian bank formats and allow manual column mapping.
 
 ## Capabilities and Constraints

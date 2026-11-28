@@ -32,7 +32,7 @@ function App() {
     <header className="header"><div className="header-inner">
       <div className="brand"><span className="brand-mark"><Wallet size={19}/></span>Ledger</div>
       <button className={'sync-status ' + (status ? 'warn' : '')} onClick={() => navigate('settings')}>
-        <Cloud size={15}/>{!key ? 'Connect Sheets' : pending ? pending + ' pending' : status ? 'Sync issue' : 'Sheets connected'}
+        <Cloud size={15}/>{!key ? 'Connect sync' : pending ? pending + ' pending' : status ? 'Sync issue' : 'Sync connected'}
       </button>
     </div></header>
     <main className="layout" id="main">

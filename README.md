@@ -20,40 +20,42 @@
 | Component | Role |
 | --- | --- |
 | React, Vite, Tailwind CSS, Lucide, and Recharts | Installable frontend with a cached app shell, optimistic updates, and a browser outbox. |
-| Cloudflare Pages and Pages Functions | Free-tier hosting and a same-origin API relay for the browser. |
-| Google Apps Script and a private Google Sheet | Authenticated read/write API and source of truth for transactions, rules, and settings. |
+| Cloudflare Pages and D1 | Same-origin sync API and database for transactions, rules, and settings. |
 | Apple Shortcuts and Files | Back Tap logger with an independent, file-backed outbox. |
 
-The browser sends requests through the Pages Function. Apple Shortcuts sends authenticated requests directly to Apps Script. Both write to the same private Sheet. This setup uses free tiers and the included `pages.dev` subdomain. You’ll need a personal Google account, a Cloudflare account, and an iPhone with Shortcuts installed.
+This is a personal deployment. The web app and Shortcut use the same tracker key to access one ledger. Each separate deployment needs its own database and key. The balance PIN controls display in the app.
 
-## 1. Set up the private Google Sheet
+## 1. Set up Cloudflare D1
 
-1. Create a blank Google Sheet in your personal Google account. Keep its sharing set to **Restricted**.
-2. Open **Extensions → Apps Script**. Replace the editor contents with [Code.gs](apps-script/Code.gs), then save.
-3. Select **setup** in the function dropdown, click **Run**, and authorize the script as the sheet owner. Confirm that `Transactions`, `Rules` and `Settings` appeared. The original blank tab is optional.
-4. Open **Project Settings → Script Properties**. Copy **API_KEY** for use on your iPhone. Leave **SHEET_ID** in place. Keep the key out of the repository, URL, and any shared Shortcut.
-5. Select **Deploy → New deployment → Web app**. Set **Execute as** to **Me** and **Who has access** to **Anyone**. Deploy and copy the URL ending in `/exec`. If **Anyone** is unavailable in a managed account, use a personal Google account. Access to the API requires the generated key in each JSON POST. Opening the URL in a browser shows a public health message.
-6. To release script changes later, select **Deploy → Manage deployments → Edit → New version → Deploy**. This keeps the existing deployment URL.
+The repository's Wrangler configuration points to the existing Ledger database. For a separate deployment, create a D1 database, set the project name and database ID in `wrangler.jsonc`, and apply the schema:
 
-[Google Apps Script web app guide](https://developers.google.com/apps-script/guides/web) · [Content Service and redirects](https://developers.google.com/apps-script/guides/content)
+```sh
+npx wrangler d1 migrations apply ledger-expense-tracker --remote
+```
 
-## 2. Deploy on Cloudflare Pages Free
+In the Pages project, add a long random **encrypted secret** named `LEDGER_TRACKER_KEY` for Production. Keep its value in a password manager. The D1 binding is configured as `LEDGER_DB` in `wrangler.jsonc`.
 
-1. Push this project directory as the root of a personal GitHub or GitLab repository. Include `functions/`, `public/`, `.npmrc`, and the package lock if present. Use a private repo if preferred.
-2. In Cloudflare, open **Workers & Pages → Create application → Pages → Connect to Git**. Select the repository and production branch. Set **Build command** to `npm run build` and **Build output directory** to `dist`. Leave **Root directory** blank if `package.json` is at the repo root.
-3. In the project’s **Settings → Variables and Secrets**, add `APPS_SCRIPT_URL` for **Production**, with the exact `https://script.google.com/macros/s/…/exec` URL. Add it for Preview if you will use preview deployments. Deploy or redeploy after saving.
-4. Open the assigned HTTPS `pages.dev` URL. In **Settings & Rules → Google Sheets connection**, enter **API_KEY**, tap **Connect**, and confirm the header displays **Sheets connected** after sync. Add a test entry and check the Sheet.
+## 2. Deploy on Cloudflare Pages
 
-The included Pages Function sends authenticated requests to Apps Script and follows Google’s response redirect. It lets the browser use a same-origin API. The static app and Function fit Cloudflare’s free plan quotas for typical personal use. The free Pages subdomain supplies HTTPS. A dashboard-only upload of `dist` would omit the Function, so use Git deployment for these steps.
+Use the existing Git-connected Pages project with build command `npm run build` and output directory `dist`. Once deployed, open **Settings & Rules → Cloud sync**, enter the tracker key, and tap **Connect**. The header should show **Sync connected**. Use the same key for the Shortcut.
 
-[Cloudflare Pages Git setup](https://developers.cloudflare.com/pages/get-started/git-integration/) · [Pages Function variables](https://developers.cloudflare.com/pages/functions/bindings/) · [Free plan pricing](https://developers.cloudflare.com/pages/functions/pricing/)
+### Move an existing Google Sheets ledger
+
+Before switching the live deployment, flush both outboxes and stop adding entries to the old ledger. Keep the Google Sheet as a backup. Read the old ledger with action `read` and the existing tracker key through its current API. Save the JSON response in a private file outside the repository. The migration helper accepts that response and writes a SQL seed file for an empty D1 database:
+
+```sh
+node scripts/sheets-to-d1.mjs < /path/to/private-ledger-export.json > /path/to/private-ledger-seed.sql
+npx wrangler d1 execute ledger-expense-tracker --remote --file /path/to/private-ledger-seed.sql
+```
+
+Verify the records after switching Cloud sync. Update the Shortcut URL to the new endpoint. If you reuse the existing tracker key as the Pages secret, the app and Shortcut can continue using it.
 
 ## 3. Install the PWA on iPhone 12
 
 1. Visit the **production** URL in **Safari** on an iPhone running iOS 15.4 or newer.
 2. Tap **Share → Add to Home Screen**. Enable **Open as Web App** if shown, then tap **Add**.
 3. Open **Ledger** from the Home Screen. Enter the tracker key there if prompted and let the first sync finish online.
-4. Use **Recalibrate balance** with your current balance and set monthly budgets. Synced rows stay in Sheets if iOS clears the web app’s local data. If the app starts empty after a purge, reconnect from Settings. Offline edits still waiting in the browser outbox are subject to device storage retention. The Home Screen app requires no native signing or provisioning renewal.
+4. Use **Recalibrate balance** with your current balance and set monthly budgets. Synced rows stay in D1 if iOS clears the web app’s local data. If the app starts empty after a purge, reconnect from Settings. Offline edits still waiting in the browser outbox are subject to device storage retention. The Home Screen app requires no native signing or provisioning renewal.
 
 [Apple’s Home Screen instructions](https://support.apple.com/guide/iphone/iph42ab2f3a7/ios)
 
@@ -73,12 +75,12 @@ Use a local file under **On My iPhone** in Files. The Shortcut writes each entry
 3. Add **Current Date → Format Date**. Choose **Custom** with `yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX`. Set the result as **LoggedAt**. Add two **Random Number** actions, each between 100000000 and 999999999. In a **Text** action, insert both Random Number results separated by a hyphen and set this as **EntryID**. Insert the numbers as unformatted digits if a magic variable offers format options.
 4. Add **Text** containing `[EntryID]|[LoggedAt]|[Line]` using the three magic variables. Use **Append to Text File**, choose the Ledger folder, set the file path to `ledger-outbox.txt` and enable **Make New Line**. In the editor, confirm the file contains the original line with its ID and time.
 5. Add **Get File from Folder**, choose the same folder and filename, then **Get Text from Input**. Set its result to **Queue**.
-6. Add **URL** with the Google Apps Script `/exec` URL. Add **Get Contents of URL** with **POST** and **Request Body → JSON**. Add three text fields:
+6. Add **URL** with your Ledger site URL followed by `/api/ledger`. Add **Get Contents of URL** with **POST** and **Request Body → JSON**. Add three text fields:
 
    | Field | Value |
    | --- | --- |
    | `action` | `shortcutBatch` |
-   | `key` | the private **API_KEY** |
+   | `key` | the private **LEDGER_TRACKER_KEY** |
    | `queue` | **Queue** magic variable |
 
 7. Add **Get Dictionary from Input** using the response, then **Get Dictionary Value** for `ok`. In **If** this value is **true**, create **Text** with a single space, **Set Name** to `ledger-outbox.txt`, and **Save File** to the Ledger folder with **Ask Where to Save** off and **Overwrite If File Exists** on. Optionally add **Show Notification** with `Logged`. In **Otherwise**, use the response’s `error` field in a notification. The file stays intact when there is an error.
@@ -120,4 +122,10 @@ npm run build
 npm run dev
 ```
 
-Use Node.js 22 or later. Vite serves the interface for local development, including offline queue behavior. A production build is required to test the service worker. For live local sync, build, add `APPS_SCRIPT_URL` to a gitignored `.dev.vars`, then run `npx wrangler pages dev dist` from this directory. Startup, offline installation, and production API requests can be exercised against that server before deploying.
+Use Node.js 22.13 or later. Vite serves the interface for local development. To exercise cloud sync against local D1, add a development-only `LEDGER_TRACKER_KEY` to a gitignored `.dev.vars`, then run:
+
+```sh
+npm run build
+npx wrangler d1 migrations apply ledger-expense-tracker --local
+npx wrangler pages dev dist
+```

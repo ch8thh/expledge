@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import vm from 'node:vm';
+import { DatabaseSync } from 'node:sqlite';
+import { onRequestPost } from '../functions/api/ledger.js';
 import { apply, categorize, defaults, fingerprint, merchantName, parseShortcut } from '../src/domain.js';
 import { metrics } from '../src/finance.js';
 import { detect, mergeStatement, prepareImport, readStatement, statementDate } from '../src/importer.js';
@@ -77,21 +78,53 @@ test('parses CSV files and XLSX worksheet dates on-device', async () => {
   assert.equal(statementDate((await readStatement(file))[0].rows[1][0]), '2026-11-02');
 });
 
-test('Apps Script replays a Shortcut batch without duplicating acknowledged entries', async () => {
-  const code = await readFile(new URL('../apps-script/Code.gs', import.meta.url), 'utf8');
-  const sandbox = vm.createContext({
-    Utilities: { formatDate: date => date.toISOString().slice(0,10) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'key' }) },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-    SpreadsheetApp: { openById: () => ({ getSheetByName: name => name }), flush() {} },
-    ContentService: { createTextOutput: json => ({ setMimeType: () => JSON.parse(json) }), MimeType: { JSON: 'json' } },
-    persisted: data()
-  });
-  vm.runInContext(code + '\nreadData = () => persisted; writeRows = (tab, fields, rows) => { persisted.transactions = rows; };', sandbox);
-  const request = (body) => sandbox.doPost({ postData: { contents: JSON.stringify(body) } });
-  const batch = { action:'shortcutBatch', key:'key', queue:'first-item|' + timestamp + '|1200/4 f dinner\nsecond-item|' + timestamp + '|+500 pocket money' };
-  assert.equal(request({ ...batch, key: 'wrong' }).ok, false);
-  assert.equal(request(batch).accepted, 2);
-  assert.equal(request(batch).accepted, 0);
-  assert.equal(sandbox.persisted.transactions.length, 2);
+test('D1 sync authenticates requests and safely replays overlapping Shortcut and browser writes', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(await readFile(new URL('../migrations/0001_ledger.sql', import.meta.url), 'utf8'));
+  const db = {
+    prepare(sql) {
+      const statement = sqlite.prepare(sql);
+      const bind = (...args) => ({ execute: () => /^SELECT/.test(sql.trim())
+        ? { results: statement.all(...args) }
+        : { meta: statement.run(...args) } });
+      return { ...bind(), bind };
+    },
+    async batch(statements) {
+      sqlite.exec('BEGIN');
+      try {
+        const results = statements.map(statement => statement.execute());
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    }
+  };
+  const request = async body => {
+    const response = await onRequestPost({
+      request: new Request('https://example.com/api/ledger', {
+        method: 'POST', body: JSON.stringify({ key: 'test-key', ...body })
+      }),
+      env: { LEDGER_DB: db, LEDGER_TRACKER_KEY: 'test-key' }
+    });
+    return response.json();
+  };
+  try {
+    assert.equal((await request({ action: 'read', key: 'wrong' })).ok, false);
+    assert.deepEqual((await request({ action: 'read' })).data, data());
+    const batch = { action: 'shortcutBatch', queue: 'first-item|' + timestamp + '|1200/4 f dinner\nsecond-item|' + timestamp + '|+500 pocket money' };
+    const browser = { action: 'mutate', operation: { rows: [entry('200 f lunch', 'browser-item')], settings: { monthlyBudget: 4000 } } };
+    const [shortcut, update] = await Promise.all([request(batch), request(browser)]);
+    assert.equal(shortcut.accepted, 2);
+    assert.equal(update.ok, true);
+    assert.equal((await request(batch)).accepted, 0);
+    assert.equal((await request(browser)).ok, true);
+    const saved = (await request({ action: 'read' })).data;
+    assert.equal(saved.transactions.length, 3);
+    assert.equal(saved.settings.monthlyBudget, 4000);
+    assert.equal(saved.transactions.find(row => row.id === 'first-item').myShareAmount, 300);
+  } finally {
+    sqlite.close();
+  }
 });

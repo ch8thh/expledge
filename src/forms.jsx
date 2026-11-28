@@ -154,7 +154,7 @@ export function Settings({ balance, addCredit, data, trackerKey, status }) {
       e.preventDefault();
       setConnection(connect(new FormData(e.currentTarget).get('key')) ? 'Connection saved.' : 'Sync in progress. Try again in a moment.');
     }}>
-      <div className="spread"><h2>Google Sheets connection</h2><Cloud size={18} className="muted"/></div>
+      <div className="spread"><h2>Cloud sync</h2><Cloud size={18} className="muted"/></div>
       <Field name="Tracker key"><input key={trackerKey} name="key" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={trackerKey} required/></Field>
       <div className="actions"><button className="button primary">Connect</button><button className="button subtle" type="button" onClick={() => sync()}>Sync now</button></div>
       {(status || connection) && <p role="status" className="muted">{status || connection}</p>}
