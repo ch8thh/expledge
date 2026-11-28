@@ -124,6 +124,13 @@ test('D1 sync authenticates requests and safely replays overlapping Shortcut and
     assert.equal(saved.transactions.length, 3);
     assert.equal(saved.settings.monthlyBudget, 4000);
     assert.equal(saved.transactions.find(row => row.id === 'first-item').myShareAmount, 300);
+    const remove = { action: 'mutate', operation: { deleteExpense: 'first-item' } };
+    assert.equal((await request(remove)).data.transactions.length, 2);
+    assert.equal((await request(remove)).data.transactions.length, 2);
+    assert.equal((await request(batch)).accepted, 0);
+    assert.equal((await request({ action: 'mutate', operation: { rows: [saved.transactions.find(row => row.id === 'first-item')] } })).data.transactions.length, 2);
+    assert.equal((await request({ action: 'mutate', operation: { deleteExpense: 'second-item' } })).data.transactions.length, 2);
+
   } finally {
     sqlite.close();
   }

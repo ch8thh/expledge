@@ -56,6 +56,8 @@ button { cursor: pointer; }
 .primary { background: #243ea5; color: #fff; }
 .subtle { background: #f0f3f8; border: 1px solid #d7dfea; color: #17243f; }
 .selected { border-color: #243ea5; color: var(--accent); }
+.delete-expense { color: #a72b47; background: #fbeaf0; }
+.delete-expense:hover { background: #f6d9e3; }
 .button:disabled { opacity: .45; cursor: default; }
 .text-button { color: var(--accent); min-height: 38px; text-align: left; }
 .summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }

@@ -31,6 +31,7 @@ export function TransactionForm({ row, initialType, rules, close }) {
   const [pending, setPending] = useState(row?.isPendingSplit ?? true);
   const [learn, setLearn] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const classified = categorize(merchant, rules);
   const selected = category || classified.category;
   function submit(event) {
@@ -52,7 +53,16 @@ export function TransactionForm({ row, initialType, rules, close }) {
     close();
   }
   return <Dialog title={row ? 'Edit transaction' : 'New transaction'} close={close}>
-    <form className="stack" onSubmit={submit}>
+    {confirmDelete ? <div className="stack">
+      <p>Delete {row.merchant} ({inr(row.amount)})? This removes it from your transactions and updates your totals.</p>
+      <div className="actions">
+        <button type="button" className="button subtle" onClick={() => setConfirmDelete(false)}>Keep expense</button>
+        <button type="button" className="button delete-expense" onClick={() => {
+          commit({ deleteExpense: row.id });
+          close();
+        }}>Delete expense</button>
+      </div>
+    </div> : <form className="stack" onSubmit={submit}>
       <Field name="Type"><select value={type} onChange={e => setType(e.target.value)}><option value="debit">Debit · money out</option><option value="credit">Credit · money in</option><option value="self_transfer">Self-transfer · ignored</option></select></Field>
       <div className="field-grid">
         <Field name="Amount (₹)"><input name="amount" inputMode="decimal" type="number" min=".01" step=".01" required defaultValue={row?.amount}/></Field>
@@ -71,8 +81,13 @@ export function TransactionForm({ row, initialType, rules, close }) {
         </>}
       </>}
       {error && <p role="alert" className="danger">{error}</p>}
-      <button className="button primary">Save transaction</button>
-    </form>
+      <div className="actions">
+        <button className="button primary">Save transaction</button>
+        {row?.type === 'debit' && <button type="button" className="button delete-expense" onClick={() => setConfirmDelete(true)}>
+          <Trash2 size={16} aria-hidden="true"/> Delete expense
+        </button>}
+      </div>
+    </form>}
   </Dialog>;
 }
 function Calibrate({ balance, close }) {

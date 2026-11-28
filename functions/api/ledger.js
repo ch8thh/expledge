@@ -13,7 +13,7 @@ async function authorized(key, secret) {
   return actual.reduce((difference, byte, index) => difference | (byte ^ expected[index]), 0) === 0;
 }
 
-function shortcutOperation(body, data) {
+function shortcutOperation(body, data, deleted) {
   let entries = [body];
   if (body.action === 'shortcutBatch') {
     if (typeof body.queue !== 'string' || body.queue.length > 250000) throw new Error('Invalid shortcut queue.');
@@ -27,7 +27,7 @@ function shortcutOperation(body, data) {
   const rows = [];
   for (const entry of entries) {
     if (typeof entry.id !== 'string' || !/^[\w-]{8,100}$/.test(entry.id)) throw new Error('A stable entry ID is required.');
-    if (known.has(entry.id)) continue;
+    if (known.has(entry.id) || deleted.has(entry.id)) continue;
     const time = new Date(entry.timestamp || Date.now());
     if (!Number.isFinite(time.getTime())) throw new Error('Invalid entry timestamp.');
     rows.push(parseShortcut(entry.line, entry.id, time.toISOString(), data.rules));
@@ -36,8 +36,9 @@ function shortcutOperation(body, data) {
   return { rows, newCredits: rows.filter(row => row.type === 'credit') };
 }
 
-function browserOperation(operation, data) {
+function browserOperation(operation, data, deleted) {
   if (!operation || typeof operation !== 'object' || Array.isArray(operation)) throw new Error('Missing update.');
+  if (operation.deleteExpense != null && typeof operation.deleteExpense !== 'string') throw new Error('Invalid expense ID.');
   const rows = operation.rows ?? [];
   if (!Array.isArray(rows)) throw new Error('Invalid transactions.');
   for (const row of rows) {
@@ -53,26 +54,28 @@ function browserOperation(operation, data) {
   const ids = new Set(data.transactions.map(row => row.id));
   const hashes = new Set(data.transactions.map(row => row.hash));
   const newCredits = [];
-  for (const row of rows) {
+  const activeRows = rows.filter(row => !deleted.has(row.id) && row.id !== operation.deleteExpense);
+  for (const row of activeRows) {
     if (row.type === 'credit' && !ids.has(row.id) && !(row.source === 'statement' && hashes.has(row.hash))) newCredits.push(row);
     ids.add(row.id);
     hashes.add(row.hash);
   }
-  return { ...operation, rows, newCredits };
+  return { ...operation, rows: activeRows, newCredits };
 }
 
 async function readLedger(db) {
   const [state, transactions] = await db.batch([
     db.prepare('SELECT version, settings, rules FROM ledger_state WHERE id = 1'),
-    db.prepare('SELECT body FROM ledger_transactions ORDER BY rowid')
+    db.prepare('SELECT id, body FROM ledger_transactions ORDER BY rowid')
   ]);
   const row = state.results[0];
   return {
     version: row.version,
+    deleted: new Set(transactions.results.filter(item => item.body === 'null').map(item => item.id)),
     data: {
       settings: { ...defaults, ...JSON.parse(row.settings) },
       rules: JSON.parse(row.rules),
-      transactions: transactions.results.map(item => JSON.parse(item.body))
+      transactions: transactions.results.map(item => JSON.parse(item.body)).filter(Boolean)
     }
   };
 }
@@ -81,11 +84,17 @@ async function writeLedger(db, version, before, after) {
   const original = new Map(before.transactions.map(row => [row.id, row]));
   const changed = after.transactions.filter(row => row !== original.get(row.id) &&
     JSON.stringify(row) !== JSON.stringify(original.get(row.id)));
+  const active = new Set(after.transactions.map(row => row.id));
+  const entries = changed.map(row => [row.id, JSON.stringify(row)]);
+  // Keep the stable ID so a retried Shortcut or browser write cannot restore a deletion.
+  for (const id of original.keys()) {
+    if (!active.has(id)) entries.push([id, 'null']);
+  }
   const statements = [];
   // Every write shares the same version guard in a single atomic D1 batch.
   // If a concurrent request won, this entire batch becomes a no-op.
-  for (let index = 0; index < changed.length; index += 25) {
-    const chunk = changed.slice(index, index + 25).map(row => [row.id, JSON.stringify(row)]);
+  for (let index = 0; index < entries.length; index += 25) {
+    const chunk = entries.slice(index, index + 25);
     statements.push(db.prepare(`
       INSERT INTO ledger_transactions (id, body)
       SELECT value ->> 0, value ->> 1 FROM json_each(?)
@@ -114,11 +123,11 @@ export async function onRequestPost({ request, env }) {
   }
   try {
     for (let attempt = 0; attempt < 4; attempt++) {
-      const { version, data } = await readLedger(env.LEDGER_DB);
+      const { version, data, deleted } = await readLedger(env.LEDGER_DB);
       if (body.action === 'read') return send({ ok: true, data });
       let operation;
       try {
-        operation = shortcut ? shortcutOperation(body, data) : browserOperation(body.operation, data);
+        operation = shortcut ? shortcutOperation(body, data, deleted) : browserOperation(body.operation, data, deleted);
       } catch (error) {
         return send({ ok: false, error: error.message }, 400);
       }
