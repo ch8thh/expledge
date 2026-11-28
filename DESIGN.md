@@ -89,7 +89,7 @@ components:
 
 ## Overview
 
-**Budget Dispatch** opens with what the user can safely spend today. The monthly budget scale shows how much of the limit is used. The balance, cashflow summary, and recent activity are visible on the overview, with a quick add action in the page header.
+**Budget Dispatch** opens with what the user can safely spend today. The monthly budget scale shows how much of the limit is used. The cashflow summary and recent activity are visible on the overview, with a quick add action in the page header. Settings masks the available balance until the user enters a PIN.
 
 ## Colors
 
@@ -101,7 +101,7 @@ Set the allowance and page titles in self-hosted Barlow Bold. Use system text el
 
 ## Layout
 
-At 900px and above, place navigation in a rail and recent activity beside the allowance, balance, and cashflow summary. Below 900px, use bottom navigation and place activity directly below the balance and cashflow summary. Below 600px, shorten the transaction action to “Add” and retain its full accessible label.
+At 900px and above, place navigation in a rail and recent activity beside the allowance and cashflow summary. Below 900px, use bottom navigation and place activity directly below the cashflow summary. Below 600px, shorten the transaction action to “Add” and retain its full accessible label.
 
 ## Elevation & Depth
 
