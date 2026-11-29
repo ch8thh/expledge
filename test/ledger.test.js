@@ -5,9 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { onRequestPost } from '../functions/api/ledger.js';
 import { onRequestPost as pairShortcut } from '../functions/api/auth/shortcut.js';
 import { onRequestPost as endSession } from '../functions/api/auth/session.js';
-import { onRequestGet as startLogin } from '../functions/api/auth/login.js';
-import { onRequestGet as finishLogin } from '../functions/api/auth/callback.js';
-import { digest, openAccount, seconds } from '../functions/auth.js';
+import { onRequestPost as passwordAuth } from '../functions/api/auth/password.js';
+import { onRequestPost as restoreLedger } from '../functions/api/auth/restore.js';
 import { apply, categorize, defaults, fingerprint, merchantName, parseShortcut, transactionTime, compareTransactions } from '../src/domain.js';
 import { metrics, monthEnd } from '../src/finance.js';
 import { detect, mergeStatement, prepareImport, readStatement, statementDate } from '../src/importer.js';
@@ -123,7 +122,7 @@ test('parses CSV files and XLSX worksheet dates on-device', async () => {
 
 test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping writes', async () => {
   const sqlite = new DatabaseSync(':memory:');
-  for (const name of ['0001_ledger.sql', '0002_accounts.sql']) {
+  for (const name of ['0001_ledger.sql', '0002_accounts.sql', '0003_password_accounts.sql']) {
     sqlite.exec(await readFile(new URL('../migrations/' + name, import.meta.url), 'utf8'));
   }
   const db = {
@@ -149,14 +148,29 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
       }
     }
   };
-  const env = { LEDGER_DB: db, LEDGER_ORIGIN: 'https://example.com', GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret' };
-  const accountId = await openAccount(db, { sub: 'first', email: 'first@example.com' });
-  const otherId = await openAccount(db, { sub: 'second', email: 'second@example.com' });
-  const firstSession = 'a'.repeat(64);
-  const secondSession = 'b'.repeat(64);
-  for (const [token, id] of [[firstSession, accountId], [secondSession, otherId]]) {
-    sqlite.prepare("INSERT INTO ledger_credentials VALUES (?, ?, 'session', ?)").run(await digest(token), id, seconds() + 60);
-  }
+  const env = { LEDGER_DB: db, LEDGER_OWNER_CLAIM_CODE: 'c'.repeat(64) };
+  const password = 'correct horse battery staple';
+  const authenticate = async (action, username, input = password) => {
+    const response = await passwordAuth({ request: new Request('https://example.com/api/auth/password', {
+      method: 'POST', headers: { Origin: 'https://example.com' },
+      body: JSON.stringify({ action, username, password: input })
+    }), env });
+    return { ...await response.json(), status: response.status,
+      token: /__Host-ledger_session=([a-f0-9]{64})/.exec(response.headers.get('Set-Cookie') || '')?.[1] };
+  };
+  const first = await authenticate('signup', 'First');
+  const second = await authenticate('signup', 'Second');
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  const accountId = first.account.id;
+  const otherId = second.account.id;
+  assert.equal((await authenticate('signup', 'FIRST')).status, 409);
+  assert.equal((await authenticate('login', 'first', 'a completely wrong password')).status, 401);
+  const firstLogin = await authenticate('login', 'FIRST');
+  assert.equal(firstLogin.status, 200);
+  assert.equal(firstLogin.account.id, accountId);
+  const firstSession = firstLogin.token;
+  const secondSession = second.token;
   const post = async (handler, body, token = firstSession, origin = 'https://example.com') => {
     const response = await handler({
       request: new Request('https://example.com/api/ledger', {
@@ -227,70 +241,16 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
 
     sqlite.prepare('UPDATE ledger_state SET settings = ? WHERE id = 1').run('{"monthlyBudget":2300}');
     sqlite.prepare('INSERT INTO ledger_transactions VALUES (?, ?)').run('legacy-item', JSON.stringify(entry('300', 'legacy-item')));
-    const ownerId = await openAccount(db, { sub: 'owner', email: 'owner@example.com' }, 'owner@example.com');
-    const ownerState = sqlite.prepare('SELECT settings FROM ledger_accounts WHERE id = ?').get(ownerId);
-    assert.equal(JSON.parse(ownerState.settings).monthlyBudget, 2300);
-    await openAccount(db, { sub: 'owner', email: 'owner@example.com' }, 'owner@example.com');
-    assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM ledger_account_transactions WHERE account_id = ?').get(ownerId).total, 1);
-
-    const login = await startLogin({ request: new Request(env.LEDGER_ORIGIN + '/api/auth/login'), env });
-    const google = new URL(login.headers.get('Location'));
-    assert.equal(google.hostname, 'accounts.google.com');
-    assert.equal(google.searchParams.get('code_challenge_method'), 'S256');
-    assert.match(login.headers.get('Set-Cookie'), /Secure; HttpOnly; SameSite=Lax/);
-    const badCallback = await finishLogin({ request: new Request(env.LEDGER_ORIGIN + '/api/auth/callback?state=wrong&code=test'), env });
-    assert.equal(badCallback.headers.get('Location'), '/?sign_in=failed&reason=session');
-    const oauthCookie = login.headers.get('Set-Cookie').split(';')[0];
-    const originalFetch = globalThis.fetch;
-    const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]) };
-    const key = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
-    const jwk = { ...await crypto.subtle.exportKey('jwk', key.publicKey), kid: 'test-key', use: 'sig', alg: 'RS256' };
-    const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
-    const makeToken = async (override = {}) => {
-      const parts = encode({ alg: 'RS256', kid: jwk.kid }) + '.' + encode({
-        iss: 'https://accounts.google.com', aud: env.GOOGLE_CLIENT_ID, exp: seconds() + 60,
-        nonce: google.searchParams.get('nonce'), sub: 'callback-account',
-        email: 'callback@example.com', email_verified: 'true', ...override
-      });
-      const signature = await crypto.subtle.sign(algorithm.name, key.privateKey, new TextEncoder().encode(parts));
-      return parts + '.' + Buffer.from(signature).toString('base64url');
-    };
-    try {
-      let token = await makeToken();
-      globalThis.fetch = async (url, options) => {
-        if (url === 'https://oauth2.googleapis.com/token') {
-          const body = new URLSearchParams(options.body);
-          assert.equal(body.get('code'), 'test-code');
-          assert.match(body.get('code_verifier'), /^[a-f0-9]{64}$/);
-          return Response.json({ id_token: token });
-        }
-        assert.equal(url, 'https://www.googleapis.com/oauth2/v3/certs');
-        return Response.json({ keys: [jwk] });
-      };
-      const callbackUrl = env.LEDGER_ORIGIN + '/api/auth/callback?code=test-code&state=' + google.searchParams.get('state');
-      const callbackRequest = () => new Request(callbackUrl, { headers: { Cookie: oauthCookie } });
-      const callback = await finishLogin({ request: callbackRequest(), env });
-      assert.equal(callback.headers.get('Location'), '/');
-      const issued = /__Host-ledger_session=([a-f0-9]{64})/.exec(callback.headers.get('Set-Cookie'))[1];
-      const account = await post(onRequestPost, { action: 'read', accountId: 'google:callback-account' }, issued);
-      assert.deepEqual(account.data, data());
-      for (const claims of [{ nonce: 'wrong' }, { aud: 'wrong-client' }, { email_verified: false }, { exp: 0 }]) {
-        token = await makeToken(claims);
-        const rejected = await finishLogin({ request: callbackRequest(), env });
-        assert.equal(rejected.headers.get('Location'), '/?sign_in=failed&reason=profile');
-      }
-      const [header, payload, signature] = (await makeToken()).split('.');
-      token = [header, payload, (signature[0] === 'a' ? 'b' : 'a') + signature.slice(1)].join('.');
-      const tampered = await finishLogin({ request: callbackRequest(), env });
-      assert.equal(tampered.headers.get('Location'), '/?sign_in=failed&reason=profile');
-      globalThis.fetch = async () => Response.json({ error: 'invalid_grant', error_description: 'Missing code verifier.' }, { status: 400 });
-      const rejected = await finishLogin({ request: callbackRequest(), env });
-      assert.equal(rejected.headers.get('Location'), '/?sign_in=failed&reason=verification');
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
-
+    const owner = await authenticate('signup', 'owner');
+    const restore = (code, id = owner.account.id, token = owner.token) => post(restoreLedger, { accountId: id, code }, token);
+    assert.equal((await restore('wrong')).ok, undefined);
+    assert.ok((await restore(env.LEDGER_OWNER_CLAIM_CODE)).ok);
+    assert.equal((await restore(env.LEDGER_OWNER_CLAIM_CODE, otherId, secondSession)).ok, undefined);
+    const restored = await post(onRequestPost, { action: 'read', accountId: owner.account.id }, owner.token);
+    assert.equal(restored.data.settings.monthlyBudget, 2300);
+    assert.equal(restored.data.transactions[0].id, 'legacy-item');
+    for (let attempt = 0; attempt < 8; attempt++) await authenticate('login', 'first', 'a completely wrong password');
+    assert.equal((await authenticate('login', 'first', 'a completely wrong password')).status, 429);
   } finally {
     sqlite.close();
   }

@@ -2,7 +2,7 @@
   "name": "ledger-expense-tracker",
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-11-11",
-  "vars": { "LEDGER_ORIGIN": "https://ledger-expense-tracker.pages.dev" },
+  "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
       "binding": "LEDGER_DB",

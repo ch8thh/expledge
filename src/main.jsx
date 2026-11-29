@@ -4,7 +4,7 @@ import { CalendarDays, Cloud, House, List, Settings2, Upload } from 'lucide-reac
 import { metrics, monthName, monthEnd } from './finance.js';
 import { sync, useLedger } from './store.js';
 import { CashflowSummary, MonthlyBudget, RecentActivity, Transactions } from './views.jsx';
-import { BudgetForm, Import, Settings, TransactionEditor, TransactionForm } from './forms.jsx';
+import { AccountForm, BudgetForm, Import, Settings, TransactionEditor, TransactionForm } from './forms.jsx';
 import './style.css';
 
 const Analytics = lazy(() => import('./analytics.jsx'));
@@ -19,45 +19,20 @@ const tabs = [
 
 function App() {
   const ledger = useLedger();
-  if (!ledger.account) {
-    const params = new URLSearchParams(location.search);
-    const errors = new Map([
-      ['session', 'Your browser lost the sign-in session. Start again from this tab and allow cookies for Ledger.'],
-      ['google', 'Google did not authorize sign-in. Try again with an account that has access to Ledger.'],
-      ['configuration', 'Ledger could not connect to Google sign-in.'],
-      ['exchange', 'Google could not verify this sign-in attempt. Start again from Ledger.'],
-      ['redirect', 'Google rejected Ledger’s callback address.'],
-      ['verification', 'Google rejected Ledger’s sign-in verification code.'],
-      ['used', 'Google says this sign-in was already used. Select Continue with Google to start a fresh attempt.'],
-      ['expired', 'The sign-in expired. Select Continue with Google to start a fresh attempt.'],
-      ['code', 'Google rejected the code it returned to Ledger.'],
-      ['request', 'Google rejected Ledger’s sign-in request.'],
-      ['provider', 'Ledger could not get a response from Google sign-in. Try again shortly.'],
-      ['profile', 'Ledger could not verify your Google email address.'],
-      ['storage', 'Google verified your account, but Ledger could not open it. Try again shortly.']
-    ]);
-    const error = params.get('sign_in') === 'failed'
-      ? errors.get(params.get('reason')) || 'Google sign-in didn’t finish. Try again.'
-      : '';
-    return <main className="layout sign-in">
-      <section className="card stack">
-        <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>
-        <h1>Sign in to Ledger</h1>
-        {ledger.checking ? <p role="status">Checking your session…</p> : <>
-          {error && <p role="alert" className="danger">{error}</p>}
-          {ledger.status && <p role="status" className="muted">{ledger.status}</p>}
-          {ledger.signInAvailable
-            ? <a className="button primary" href={ledger.signInOrigin + '/api/auth/login'}>Continue with Google</a>
-            : <><p className="muted">Google sign-in is unavailable.</p><button className="button subtle" onClick={() => sync()}>Try again</button></>}
-        </>}
-      </section>
-    </main>;
-  }
-  return <Ledger key={ledger.account.id} ledger={ledger}/>;
+  if (ledger.account) return <Ledger key={ledger.account.id} ledger={ledger}/>;
+  return <main className="layout sign-in">
+    <section className="card stack">
+      <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>
+      {ledger.checking ? <p role="status">Checking your session…</p> : <>
+        {ledger.status && <p role="status" className="muted">{ledger.status}</p>}
+        <AccountForm onSignedIn={sync}/>
+      </>}
+    </section>
+  </main>;
 }
 
 function Ledger({ ledger }) {
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useState(() => new URLSearchParams(location.search).has('restore') ? 'settings' : 'home');
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark');
   const [filter, setFilter] = useState('all');
   const [editor, setEditor] = useState(null);

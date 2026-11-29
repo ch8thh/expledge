@@ -21,7 +21,7 @@ Ledger combines shorthand iPhone expense logging with on-device import of Indian
 ## Operating Context
 
 - Users can log entries in the web app or through an Apple Shortcut. Both paths queue unsynced entries. The Shortcut uses a file-backed outbox and preserves entry IDs and timestamps on retry.
-- Cloudflare D1 stores transactions, rules, and settings. Users sign in with Google and sync data to their own Ledger account. Back Tap uses a one-time pairing code to obtain an account-scoped logging credential.
+- Cloudflare D1 stores transactions, rules, and settings. Users create a Ledger account with a username and password, then sync data to their own account. Back Tap uses a one-time pairing code to obtain an account-scoped logging credential.
 - Users can recalibrate against their actual bank balance and review suggested matches when importing CSV or XLSX statements. Imports support common Indian bank formats and allow manual column mapping.
 
 ## Capabilities and Constraints

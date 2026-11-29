@@ -22,6 +22,77 @@ export function Dialog({ title, close, children, initialFocus }) {
     <div className="dialog-inner"><div className="spread"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label="Close" onClick={close}><X size={20}/></button></div>{children}</div>
   </dialog>;
 }
+export function AccountForm({ onSignedIn }) {
+  const [signup, setSignup] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/auth/password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: signup ? 'signup' : 'login', username: fields.get('username'), password: fields.get('password') })
+      });
+      const result = await response.json();
+      if (!result.ok) throw new Error(result.error);
+      await onSignedIn();
+    } catch (error) {
+      setError(error instanceof SyntaxError || error instanceof TypeError ? 'Unable to reach Ledger. Try again.' : error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <form key={String(signup)} className="stack" onSubmit={submit}>
+    <h1>{signup ? 'Create your account' : 'Log in to Ledger'}</h1>
+    <Field name="Username">
+      <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
+        minLength={3} maxLength={30} pattern={'[A-Za-z0-9][A-Za-z0-9_.\\-]{2,29}'} required/>
+    </Field>
+    <Field name="Password">
+      <input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'}
+        minLength={signup ? 12 : undefined} maxLength={128} required/>
+    </Field>
+    {signup && <p className="muted">Use at least 12 characters for your password.</p>}
+    {error && <p role="alert" className="danger">{error}</p>}
+    <button className="button primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}</button>
+    <button type="button" className="text-button" disabled={busy} onClick={() => { setError(''); setSignup(value => !value); }}>
+      {signup ? 'Already have an account? Log in' : 'New to Ledger? Create an account'}
+    </button>
+  </form>;
+}
+
+function RestoreLedger({ accountId }) {
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function restore(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setBusy(true);
+    try {
+      const response = await fetch('/api/auth/restore', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountId, code: new FormData(form).get('code') })
+      });
+      const result = await response.json();
+      setMessage(result.ok ? 'Previous ledger restored.' : result.error);
+      if (result.ok) { form.reset(); await sync(); }
+    } catch {
+      setMessage('Restore is unavailable. Try again shortly.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <form className="card stack" onSubmit={restore}>
+    <h2>Restore previous ledger</h2>
+    <Field name="Restore code"><input name="code" type="password" maxLength={64} required autoComplete="off"/></Field>
+    <button className="button subtle" disabled={busy}>Restore ledger</button>
+    {message && <p role="status">{message}</p>}
+  </form>;
+}
+
 export function TransactionEditor({ row, close, ...props }) {
   return <Dialog title={row ? 'Edit transaction' : 'New transaction'} close={close}>
     <TransactionForm {...props} row={row} onSaved={close} onDeleted={close}/>
@@ -245,7 +316,7 @@ export function Settings({ darkMode, changeTheme, balance, addCredit, data, acco
     <BalanceSettings balance={balance} addCredit={addCredit}/>
     <section className="card stack">
       <div className="spread"><h2>Account</h2><Cloud size={18} className="muted"/></div>
-      <p className="muted account-email">{account.email}</p>
+      <p className="muted account-email">{account.username}</p>
       {pending > 0 && <p className="muted">{pending} pending. Sign in again on this device to resume sync if you sign out now.</p>}
       {status && <p role="status" className="muted">{status}</p>}
       <div className="actions">
@@ -253,6 +324,7 @@ export function Settings({ darkMode, changeTheme, balance, addCredit, data, acco
         <button className="button subtle" onClick={() => signOut()}>Sign out</button>
       </div>
     </section>
+    {new URLSearchParams(location.search).has('restore') && <RestoreLedger accountId={account.id}/>}
     <section className="card stack">
       <h2>Back Tap Shortcut</h2>
       <div className="actions">

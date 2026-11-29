@@ -1,7 +1,7 @@
-import { configured, json, revokeSession, sameOrigin, session, sessionCookie } from '../../auth.js';
+import { json, revokeSession, sameOrigin, session, sessionCookie } from '../../auth.js';
 
 export async function onRequestGet({ request, env }) {
-  return json({ account: await session(request, env), signInAvailable: configured(env), signInOrigin: env.LEDGER_ORIGIN || null });
+  return json({ account: await session(request, env) });
 }
 
 export async function onRequestPost({ request, env }) {

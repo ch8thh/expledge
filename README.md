@@ -23,28 +23,27 @@
 | Cloudflare Pages and D1 | Same-origin sync API and database for transactions, rules, and settings. |
 | Apple Shortcuts and Files | Back Tap logger with an independent, file-backed outbox. |
 
-Users sign in with Google. Ledger uses the Google account identifier to isolate each user's transactions, rules, and settings in D1. The balance PIN controls display in the app.
+Users create a Ledger account with a username and password. Ledger isolates each user's transactions, rules, and settings in D1. The balance PIN controls display in the app.
 
 ## 1. Configure sign-in and D1
 
-1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a **Web application** OAuth client. Configure the app's audience and add `https://ledger-expense-tracker.pages.dev/api/auth/callback` as an authorized redirect URI. For a different deployment, use its HTTPS origin and update `LEDGER_ORIGIN` in `wrangler.jsonc`. An external app in Testing can only sign in users on its test-user list.
-2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as encrypted Cloudflare Pages Production secrets. Keep the downloaded Google client configuration out of Git.
-3. For initial migration of the old personal ledger, flush the browser and Shortcut outboxes while the old deployment is still active. Set `LEDGER_LEGACY_OWNER_EMAIL` to the owner's verified Google email before switching deployments. On that owner's first sign-in, Ledger copies the old rows, settings, and rules to the account once. The legacy tables are retained as a backup. Other accounts start empty. Skip this secret for a fresh deployment.
-4. Apply the D1 schema before deploying the application:
+Apply D1 migrations before deploying:
 
 ```sh
 npx wrangler d1 migrations apply ledger-expense-tracker-v2 --remote
 ```
 
+For the owner of the previous personal ledger, optionally set `LEDGER_OWNER_CLAIM_CODE` as an encrypted Cloudflare Pages secret to a random 64-character lowercase hex value. The owner creates a new account, opens `/?restore=1`, and enters the code in Settings before logging transactions. The code works once and copies the previous ledger into that account. Share it privately with the owner.
+
 ## 2. Deploy on Cloudflare Pages
 
-Use the Git-connected Pages project with build command `npm run build` and output directory `dist`. Open the app and choose **Continue with Google**. The app starts syncing automatically after sign-in. The tracker key from the personal deployment is retired.
+Use the Git-connected Pages project with build command `npm run build` and output directory `dist`. Open the app and choose **Create an account** or **Log in**. Sync starts automatically after login. Keep the account password somewhere safe. Self-service password recovery is unavailable.
 
 ## 3. Install the PWA on iPhone 12
 
 1. Visit the **production** URL in **Safari** on an iPhone running iOS 15.4 or newer.
 2. Tap **Share → Add to Home Screen**. Enable **Open as Web App** if shown, then tap **Add**.
-3. Open **Ledger** from the Home Screen. Sign in with Google and let the first sync finish online.
+3. Open **Ledger** from the Home Screen. Create an account or log in and let the first sync finish online.
 4. Use **Recalibrate balance** with your current balance and set monthly budgets. Synced rows stay in D1 if iOS clears the web app’s local data. Sign in again after a storage purge. Offline edits can be queued while Ledger is open with a verified session. A fresh app launch needs an internet connection to verify the session before showing locally cached account data. The Home Screen app requires no native signing or provisioning renewal.
 
 [Apple’s Home Screen instructions](https://support.apple.com/guide/iphone/iph42ab2f3a7/ios)
@@ -119,7 +118,7 @@ npm run build
 npm run dev
 ```
 
-Use Node.js 22.13 or later. Run Pages and local D1 together to exercise authentication and sync. For a complete sign-in test, add a localhost callback to a separate Google OAuth client and set the matching `LEDGER_ORIGIN`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` in a gitignored `.dev.vars`.
+Use Node.js 22.13 or later. Run Pages and local D1 together to test accounts and sync:
 
 ```sh
 npm run build
