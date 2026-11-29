@@ -355,6 +355,34 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
     assert.ok((await setPin(balancePin)).ok);
     assert.deepEqual((await request({ action: 'read' })).data.settings.balancePin, balancePin);
     assert.equal((await post(onRequestPost, { action: 'read', accountId: otherId }, secondSession)).data.settings.balancePin, undefined);
+    const picker = await post(onRequestPost, { action: 'shortcutCategories', token: paired.token }, '');
+    assert.ok(picker.categoryPicker.includes(picker.addCategoryOption));
+    assert.ok(picker.categories.includes('Healthcare'));
+    assert.equal((await post(onRequestPost, { action: 'shortcutCategories', token: firstSession }, '')).ok, false);
+    const v2 = fields => 'v2:' + Buffer.from(JSON.stringify({ timestamp, ...fields })).toString('base64');
+    const structuredQueue = {
+      action: 'shortcutBatch',
+      queue: [
+        'legacy-mixed-item|' + timestamp + '|20 f lunch',
+        v2({ id: 'structured-1', amount: 46.25, category: ' Campus meals ', createCategory: 1, note: 'Lunch | वडा\nसांभर' }),
+        v2({ id: 'structured-2', amount: 10, category: 'campus meals' })
+      ].join('\n')
+    };
+    const structuredResult = await request(structuredQueue);
+    assert.equal(structuredResult.accepted, 3);
+    assert.ok(structuredResult.categories.includes('Campus meals'));
+    assert.equal((await request(structuredQueue)).accepted, 0);
+    const entries = (await request({ action: 'read' })).data.transactions;
+    assert.equal(entries.find(row => row.id === 'structured-1').rawNarration, 'Lunch | वडा\nसांभर');
+    assert.equal(entries.find(row => row.id === 'structured-2').rawNarration, '');
+    assert.equal(entries.find(row => row.id === 'structured-2').category, 'Campus meals');
+    assert.equal((await request({ action: 'shortcutBatch', queue: v2({ id: 'invalid-amount', amount: '20', category: 'Food' }) })).ok, false);
+    assert.equal((await request({
+      action: 'shortcutBatch',
+      queue: v2({ id: 'try-create-category', amount: 15, category: 'Aborted category', createCategory: true }) + '\n' +
+        v2({ id: 'invalid-category', amount: 15, category: 'Unknown custom category' })
+    })).ok, false);
+    assert.ok(!(await request({ action: 'shortcutCategories' })).categories.includes('Aborted category'));
     assert.ok((await post(pairShortcut, { action: 'revoke' })).ok);
     assert.equal((await request(batch)).ok, false);
     assert.ok((await post(endSession, {})).ok);

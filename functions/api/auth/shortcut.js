@@ -1,4 +1,5 @@
-import { digest, json, randomToken, sameOrigin, seconds, session, validToken } from '../../auth.js';
+import { digest, identity, json, randomToken, sameOrigin, seconds, session, validToken } from '../../auth.js';
+import { shortcutCategoryPicker } from '../../../src/domain.js';
 
 export async function onRequestPost({ request, env }) {
   const db = env.LEDGER_DB;
@@ -18,8 +19,11 @@ export async function onRequestPost({ request, env }) {
         .bind(await digest(token), now + 365 * 86400, pairDigest, now),
       db.prepare("DELETE FROM ledger_credentials WHERE digest = ? AND kind = 'pair'").bind(pairDigest)
     ]);
-    return created.meta.changes === 1 ? json({ ok: true, token })
-      : json({ ok: false, error: 'Pairing code is expired or already used.' }, 400);
+    if (created.meta.changes !== 1) return json({ ok: false, error: 'Pairing code is expired or already used.' }, 400);
+    const account = await identity(db, token, 'shortcut');
+    if (!account) return json({ ok: false, error: 'This Ledger account is unavailable.' }, 401);
+    const row = await db.prepare('SELECT settings FROM ledger_accounts WHERE id = ?').bind(account.id).first();
+    return json({ ok: true, token, ...shortcutCategoryPicker(JSON.parse(row.settings)) });
   }
   if (!sameOrigin(request)) return json({ ok: false, error: 'Invalid request origin.' }, 403);
   const account = await session(request, env);

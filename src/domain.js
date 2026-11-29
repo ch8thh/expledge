@@ -109,6 +109,37 @@ export function parseShortcut(line, id, timestamp, rules, dateOverride) {
   row.hash = fingerprint(row);
   return row;
 }
+export function shortcutCategoryPicker(settings) {
+  const names = categoryNames(settings);
+  let addCategoryOption = '+ Add a new category…';
+  while (names.includes(addCategoryOption)) addCategoryOption = '+' + addCategoryOption;
+  return { categories: names, categoryPicker: [...names, addCategoryOption], addCategoryOption };
+}
+
+export function structuredShortcut(entry, timestamp, settings) {
+  const amount = entry.amount;
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0.01 ||
+      !Number.isSafeInteger(Math.round(amount * 100)) || round(amount) !== amount) {
+    throw new Error('Enter a positive amount with up to two decimal places.');
+  }
+  if (entry.note != null && (typeof entry.note !== 'string' || entry.note.length > 600)) {
+    throw new Error('Notes must be at most 600 characters.');
+  }
+  const name = cleanCategoryName(entry.category);
+  const existing = resolveCategory(settings, name);
+  if (!existing && (![true, 1].includes(entry.createCategory) || !validCategoryName(name))) {
+    throw new Error('Choose a category or enter a valid new category name.');
+  }
+  const note = entry.note?.trim() ?? '';
+  const date = new Date(timestamp);
+  const row = {
+    id: entry.id, timestamp, date: today(date), time: indiaTime(date), type: 'debit', amount,
+    category: existing || name, merchant: note || existing || name, rawNarration: note, source: 'shortcut',
+    myShareAmount: null, isOutlier: false, isPendingSplit: false
+  };
+  return { row: { ...row, hash: fingerprint(row) }, addCategory: existing ? undefined : name };
+}
+
 export function apply(data, operation) {
   const rows = new Map(data.transactions.map(row => [row.id, row]));
   if (operation.deleteTransaction) rows.delete(operation.deleteTransaction);

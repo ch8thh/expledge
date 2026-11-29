@@ -12,8 +12,9 @@
 | Budgets and forecasts | Shows monthly and category limits, a safe daily allowance, and a month-end forecast that accounts for one-offs and upcoming bills. |
 | Split expenses | Deducts the full payment from your bank balance, counts your share toward the budget, and tracks money owed to you. |
 | Statement import | Reads CSV and XLSX on your device, detects common Indian bank formats, cleans UPI narrations, and flags possible duplicates for review. |
-| Back Tap logging | Records entries such as `150 f lunch` or `1200/4 f dinner` through a native Shortcuts prompt. A local outbox retries entries on the next run. |
-| Spending analytics | Shows category breakdown, daily and cumulative spending, weekday versus weekend averages, top merchants, and six months of cashflow. |
+| Back Tap logging | Uses three prompts for amount, category, and an optional note. Choose an existing category or create a new one. A local outbox retries pending expenses. |
+| Spending analytics | Switch months on Home to see category breakdown, daily and cumulative spending, weekday versus weekend averages, top merchants, and six months of cashflow. |
+| Gmail bank alerts | Scans past and future alerts from authorized bank senders, applies category rules, and queues uncertain matches for review. |
 
 ## Architecture
 
@@ -44,63 +45,49 @@ Use the Git-connected Pages project with build command `npm run build` and outpu
 1. Visit the **production** URL in **Safari** on an iPhone running iOS 15.4 or newer.
 2. Tap **Share → Add to Home Screen**. Enable **Open as Web App** if shown, then tap **Add**.
 3. Open **Ledger** from the Home Screen. Create an account or log in and let the first sync finish online.
-4. Use **Monthly Budget → Total available balance** to set your balance PIN or recalibrate your balance. Set spending limits on the same tab. Synced rows stay in D1 if iOS clears the web app’s local data. Sign in again after a storage purge. Offline edits can be queued while Ledger is open with a verified session. A fresh app launch needs an internet connection to verify the session before showing locally cached account data. The Home Screen app requires no native signing or provisioning renewal.
+4. **Home** opens on transaction entry, with **Analytics** and a spending-month picker below. In **Monthly Budget**, set spending limits and find the PIN-protected balance at the bottom. Set your own four-digit PIN before revealing it.
+5. Use **Recurring bills** for monthly payments. Under **Settings & Rules**, you can create custom categories, add categorization rules, import bank statements, connect Gmail bank alerts, or turn on Dark mode. Canteen and cafeteria transactions default to Food. Your saved rules take priority.
+6. Tap **Sync now** in the header to upload pending changes and fetch the latest account data. A fresh app launch needs an internet connection to check your session. While a verified session is open, offline edits queue on the device.
 
 [Apple’s Home Screen instructions](https://support.apple.com/guide/iphone/iph42ab2f3a7/ios)
 
 ## 4. Build the Back Tap Shortcut
 
-Use a local file under **On My iPhone** in Files. The Shortcut writes each entry there before attempting the network request. A network action can terminate a Shortcut, so writing first protects the entry even when the request fails before an `If` can run.
+Back Tap asks for **Amount → Category → Optional note**, in that order. Use the numeric input for amount and a single-selection list for category. The list uses full category names and includes an option to create one. Use Ledger itself for credits, self-transfers, and split expenses.
 
-### Prepare the file
+### Pair and initialize the local files
 
-1. In Files, create **On My iPhone → Ledger**.
-2. Create a temporary Shortcut with **Text** containing ` ` (a single space), **Set Name** to `ledger-outbox.txt`, then **Save File** to the Ledger folder. Turn **Ask Where to Save** off. Run it once.
+1. In Files, create **On My iPhone → Ledger**. Keep the files below private.
+2. In Ledger, go to **Settings & Rules → Back Tap Shortcut → Create pairing code**. In a temporary setup Shortcut, use **Get Contents of URL** to POST JSON to `https://ledger-expense-tracker.pages.dev/api/auth/shortcut` with Text fields `action` = `redeem` and `code` = the pairing code. Redeem it within ten minutes.
+3. Convert the response to a dictionary and check that `ok` is true. Save the full dictionary as JSON text in **Ledger → ledger-pairing.json** and **Ledger → ledger-categories.json**. To save each file, use **Get Text from Input**, **Set Name**, and **Save File** with **Ask Where to Save** off. The pairing file holds the device token. The categories file is refreshed after each successful upload.
+4. If **ledger-outbox.txt** does not exist in the same folder, create it by saving a **Text** action containing one space. If you already have an outbox for this Ledger account, keep it. The server still understands older queued entries.
 
-### Pair the Shortcut once
+### Build Log Expense
 
-1. Sign in to Ledger and choose **Settings & Rules → Back Tap Shortcut → Create pairing code**.
-2. In a temporary setup Shortcut, use **Get Contents of URL** to POST JSON to your Ledger origin followed by `/api/auth/shortcut`. Set `action` to `redeem` and `code` to the generated pairing code.
-3. Read `token` from the response dictionary and save it in a private file under **On My iPhone → Ledger**. The pairing code works once and expires after ten minutes. The device token lasts one year and can be revoked in Ledger Settings.
-4. In **Log Expense**, read the token from that file for the network action. Keep the file and any Shortcut that embeds its contents private. If you change Ledger accounts, finish syncing the old outbox before pairing the Shortcut with the new account.
+1. Create a Shortcut named **Log Expense**. Read **ledger-pairing.json** and **ledger-categories.json** with **Get File from Folder → Get Dictionary from Input**. Set **Token** to the pairing file’s `token`. From the categories file, get `categoryPicker` and `addCategoryOption`.
+2. **Amount.** Add **Ask for Input** with input type **Number** and prompt **Amount (₹)**. Save it as **Amount**. Use **Round Number** to round a copy to hundredths for validation. If Amount is less than 0.01 or differs from the rounded value, show a notification and stop the Shortcut.
+3. **Category.** Add **Choose from List** using `categoryPicker`, with prompt **Category** and **Select Multiple** off. If the selected item equals `addCategoryOption`, ask for Text with prompt **New category name**. Use the entered name as **Category** and set **Create Category** to the Number `1`. For an existing category, use the selected item as **Category** and set **Create Category** to the Number `0`. New names need 1–40 characters and at least one letter or number. If the new name is invalid, stop before saving the entry.
+4. **Note.** Add **Ask for Input** with type **Text** and prompt **Note (optional)**. Set the default to a single space so you can tap **Done** without typing. Save the result as **Note**. Ledger trims the default space to an empty note. Limit notes to 600 characters.
+5. Add **Current Date → Format Date** using custom format `yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX` as **Logged At**. Create **Entry ID** from two independent **Random Number** actions, each between 100000000 and 999999999, joined with a literal hyphen in a **Text** action.
+6. Build a **Dictionary** with these exact keys and value types:
 
-### Add actions in this order
+   | Key | Type | Value |
+   | --- | --- | --- |
+   | `id` | Text | Entry ID |
+   | `timestamp` | Text | Logged At |
+   | `amount` | Number | Amount |
+   | `category` | Text | Category |
+   | `createCategory` | Number | Create Category |
+   | `note` | Text | Note |
 
-1. Create a Shortcut named **Log Expense**. Add **Ask for Input** with type **Text** and prompt `Amount, category, note · e.g. 150 f lunch`. Save its output as variable **Line**.
-2. Optional input guard: add **Match Text** on **Line** with `^\+?\d+(?:\.\d{1,2})?(?:/[1-9]\d*)?(?:[ \t]+[^\r\n]*)?$`. If it has no value, add **Show Notification** with `Try 150 f lunch`, then **Stop This Shortcut**. Use a number greater than zero, and for splits use at least two people. Credits cannot be splits.
-3. Add **Current Date → Format Date**. Choose **Custom** with `yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX`. Set the result as **LoggedAt**. Add two **Random Number** actions, each between 100000000 and 999999999. In a **Text** action, insert both Random Number results separated by a hyphen and set this as **EntryID**. Insert the numbers as unformatted digits if a magic variable offers format options.
-4. Add **Text** containing `[EntryID]|[LoggedAt]|[Line]` using the three magic variables. Use **Append to Text File**, choose the Ledger folder, set the file path to `ledger-outbox.txt` and enable **Make New Line**. In the editor, confirm the file contains the original line with its ID and time.
-5. Add **Get File from Folder**, choose the same folder and filename, then **Get Text from Input**. Set its result to **Queue**.
-6. Add **URL** with your Ledger site URL followed by `/api/ledger`. Add **Get Contents of URL** with **POST** and **Request Body → JSON**. Add three text fields:
+7. Use **Get Text from Input** on the Dictionary, then **Base64 Encode** with line breaks set to **None**. Create a **Text** action with literal `v2:` immediately followed by the encoded result. Use **Append to Text File** to append that line to **Ledger → ledger-outbox.txt**, with **Make New Line** on. Save the entry before any network request.
+8. Read **ledger-outbox.txt** as **Queue**. POST JSON to `https://ledger-expense-tracker.pages.dev/api/ledger` with Text fields `action` = `shortcutBatch`, `token` = **Token**, and `queue` = **Queue**.
+9. If the response dictionary’s `ok` is true, replace the outbox with a single space and overwrite **ledger-categories.json** with the response dictionary as JSON text. Keep **ledger-pairing.json** for the token. If the upload fails, keep the outbox so the next run can retry. Avoid overlapping Shortcut runs.
+10. Run **Log Expense** once in the Shortcuts editor. Then open **Settings → Accessibility → Touch → Back Tap** and assign **Log Expense** to **Double Tap** or **Triple Tap**.
 
-   | Field | Value |
-   | --- | --- |
-   | `action` | `shortcutBatch` |
-   | `token` | the token read from the private pairing file |
-   | `queue` | **Queue** magic variable |
+To refresh the picker after adding categories in Ledger without logging an expense, POST `action` = `shortcutCategories` and `token` = **Token** to `/api/ledger`, then save the successful response to **ledger-categories.json**. Offline runs use the last saved picker. If you switch Ledger accounts, sync the old outbox before pairing with the new account.
 
-7. Add **Get Dictionary from Input** using the response, then **Get Dictionary Value** for `ok`. In **If** this value is **true**, create **Text** with a single space, **Set Name** to `ledger-outbox.txt`, and **Save File** to the Ledger folder with **Ask Where to Save** off and **Overwrite If File Exists** on. Optionally add **Show Notification** with `Logged`. In **Otherwise**, use the response’s `error` field in a notification. The file stays intact when there is an error.
-8. Run the Shortcut within the editor once while online. Allow access to your local file and the Ledger site if iOS prompts. Avoid overlapping runs while one request is still in progress.
-9. Open **Settings → Accessibility → Touch → Back Tap**. Choose **Double Tap** or **Triple Tap**, scroll to **Shortcuts**, and select **Log Expense**. Back Tap opens the native prompt from an unlocked screen without opening Safari.
-
-[Apple’s JSON POST instructions](https://support.apple.com/guide/shortcuts/apd58d46713f/ios) · [Apple’s Back Tap instructions](https://support.apple.com/guide/shortcuts/apd897693606/ios)
-
-| Input | Result |
-| --- | --- |
-| `150 f lunch` | ₹150 debit · Food · lunch |
-| `400 p` | ₹400 debit · Petrol |
-| `120 t auto` | ₹120 debit · Travel · auto |
-| `1200/4 f dinner` | ₹1,200 debit · ₹300 budget spend · ₹900 pending |
-| `250` | ₹250 debit · Uncategorized |
-| `+5000 pocket money` or `5000 c` | ₹5,000 credit |
-
-Other codes include `g` for Groceries, `s` for Shopping, `b` for Bills & Subscriptions and `e` for Entertainment. With no code, the rules evaluate any note.
-
-### Verify offline replay
-
-1. Turn on Airplane Mode and turn Wi-Fi off. Run Back Tap and enter `150 f lunch`. If iOS displays a network error, confirm the line is present in Files.
-2. Restore connectivity and run Back Tap with your next entry. Both lines upload together using their original times. A lost acknowledgement is safe to retry because the server checks the stable entry IDs.
-3. If a malformed input blocks the batch, copy the outbox as a backup and correct the affected line in a text editor. Preserve the ID and timestamp and keep one record per line.
+[Apple’s list picker instructions](https://support.apple.com/guide/shortcuts/apd4dcacc115/ios) · [Apple’s JSON POST instructions](https://support.apple.com/guide/shortcuts/apd58d46713f/ios) · [Apple’s Back Tap instructions](https://support.apple.com/guide/shortcuts/apd897693606/ios)
 
 ## Statement AI and Gmail bank alerts
 
