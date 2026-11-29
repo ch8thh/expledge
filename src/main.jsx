@@ -1,10 +1,10 @@
 import { lazy, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CalendarDays, Cloud, House, List, Settings2, Upload } from 'lucide-react';
+import { CalendarDays, Cloud, House, List, Repeat, Settings2 } from 'lucide-react';
 import { metrics, monthName, monthEnd } from './finance.js';
 import { sync, useLedger } from './store.js';
 import { CashflowSummary, MonthlyBudget, RecentActivity, Transactions } from './views.jsx';
-import { AccountForm, BalanceSettings, BudgetForm, Import, Settings, TransactionEditor, TransactionForm } from './forms.jsx';
+import { AccountForm, BalanceSettings, BudgetForm, RecurringBills, Settings, TransactionEditor, TransactionForm } from './forms.jsx';
 import './style.css';
 
 const Analytics = lazy(() => import('./analytics.jsx'));
@@ -13,7 +13,7 @@ const tabs = [
   ['home', 'Home', 'New transaction', House],
   ['transactions', 'Transactions', 'Transactions', List],
   ['budget', 'Monthly budget', 'Monthly budget', CalendarDays],
-  ['import', 'Import', 'Import statement', Upload],
+  ['bills', 'Recurring bills', 'Recurring monthly bills', Repeat],
   ['settings', 'Settings', 'Settings & Rules', Settings2]
 ];
 
@@ -100,7 +100,7 @@ function Ledger({ ledger }) {
           <BalanceSettings balance={m.balance} balancePin={data.settings.balancePin} addCredit={() => setEditor({ initialType: 'credit' })}/>
         </div>
       </div>}
-      {tab === 'import' && <Import data={data}/>}
+      {tab === 'bills' && <RecurringBills settings={data.settings}/>}
       {tab === 'settings' && <Settings darkMode={darkMode} changeTheme={changeTheme} data={data} account={account} pending={pending} status={status}/>}
     </main>
     <nav className="nav" aria-label="Main navigation"><div>

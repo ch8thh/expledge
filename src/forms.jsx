@@ -333,6 +333,32 @@ function DeleteAccount() {
   </>;
 }
 
+export function RecurringBills({ settings }) {
+  return <div className="stack">
+    <section className="card stack">
+      <h2>Monthly schedule</h2>
+      {!settings.recurringTemplates.length && <p className="muted">No recurring bills yet.</p>}
+      {settings.recurringTemplates.map(item => <div key={item.id} className="spread"><span>{item.name} <small className="muted">· Day {item.day}</small></span><strong>{inr(item.amount)}</strong>
+        <button type="button" className="icon-button" aria-label={'Remove ' + item.name} onClick={() => commit({ settings: { recurringTemplates: settings.recurringTemplates.filter(other => other.id !== item.id) } })}><Trash2 size={16}/></button></div>)}
+      <form className="stack" onSubmit={e => {
+        e.preventDefault();
+        const fields = new FormData(e.currentTarget);
+        const name = String(fields.get('name')).trim();
+        if (!name) return;
+        commit({ settings: { recurringTemplates: [...settings.recurringTemplates, { id: crypto.randomUUID(), name, day: Number(fields.get('day')), amount: round(Number(fields.get('amount'))) }] } });
+        e.currentTarget.reset();
+      }}>
+        <Field name="Merchant name"><input name="name" required placeholder="e.g. Spotify"/></Field>
+        <div className="field-grid">
+          <Field name="Amount (₹)"><input name="amount" inputMode="decimal" type="number" min=".01" step=".01" required/></Field>
+          <Field name="Day of month"><input name="day" inputMode="numeric" type="number" min="1" max="31" required/></Field>
+        </div>
+        <button className="button subtle">Add monthly bill</button>
+      </form>
+    </section>
+  </div>;
+}
+
 export function Settings({ darkMode, changeTheme, data, account, pending, status }) {
   const { settings, rules } = data;
   const [pairCode, setPairCode] = useState('');
@@ -376,26 +402,6 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
   }
   return <div className="stack">
     <section className="card stack">
-      <h2>Recurring monthly bills</h2>
-      {settings.recurringTemplates.map(item => <div key={item.id} className="spread"><span>{item.name} <small className="muted">· Day {item.day}</small></span><strong>{inr(item.amount)}</strong>
-        <button type="button" className="icon-button" aria-label={'Remove ' + item.name} onClick={() => commit({ settings: { recurringTemplates: settings.recurringTemplates.filter(other => other.id !== item.id) } })}><Trash2 size={16}/></button></div>)}
-      <form className="stack" onSubmit={e => {
-        e.preventDefault();
-        const fields = new FormData(e.currentTarget);
-        const name = String(fields.get('name')).trim();
-        if (!name) return;
-        commit({ settings: { recurringTemplates: [...settings.recurringTemplates, { id: crypto.randomUUID(), name, day: Number(fields.get('day')), amount: round(Number(fields.get('amount'))) }] } });
-        e.currentTarget.reset();
-      }}>
-        <Field name="Merchant name"><input name="name" required placeholder="e.g. Spotify"/></Field>
-        <div className="field-grid">
-          <Field name="Amount (₹)"><input name="amount" inputMode="decimal" type="number" min=".01" step=".01" required/></Field>
-          <Field name="Day of month"><input name="day" inputMode="numeric" type="number" min="1" max="31" required/></Field>
-        </div>
-        <button className="button subtle">Add monthly bill</button>
-      </form>
-    </section>
-    <section className="card stack">
       <h2>Custom categories</h2>
       {settings.customCategories?.length > 0 && <ul className="custom-categories">
         {settings.customCategories.map(name => <li className="chip" key={name}>{name}</li>)}
@@ -415,6 +421,7 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
         <button className="icon-button" aria-label={'Remove ' + rule.keyword} onClick={() => commit({ removeRule: rule.keyword })}><Trash2 size={16}/></button>
       </div>)}
     </section>
+    <Import data={data}/>
     <section className="card stack">
       <h2>Back Tap Shortcut</h2>
       <div className="actions">
@@ -461,7 +468,7 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
 }
 
 const mapperLabels = { date: 'Transaction date', time: 'Transaction time (optional)', narration: 'Narration', debit: 'Debit / withdrawal', credit: 'Credit / deposit', balance: 'Closing balance' };
-export function Import({ data }) {
+function Import({ data }) {
   const [sheets, setSheets] = useState([]);
   const [sheet, setSheet] = useState(0);
   const [mapping, setMapping] = useState(null);
@@ -518,7 +525,7 @@ export function Import({ data }) {
   }
   return <div className="stack">
     <section className="card stack">
-      <h2>Bank statement</h2><p className="muted">Upload a CSV or XLSX file. The app reads the file on this device.</p>
+      <h2>Import bank statement</h2><p className="muted">Upload a CSV or XLSX file. The app reads the file on this device.</p>
       <label className="file-drop"><UploadCloud size={24}/><span>{busy ? 'Reading statement…' : 'Choose statement'}</span><input type="file" accept=".xlsx,.csv" onChange={pick} disabled={busy}/></label>
       {message && <p role="status">{message}</p>}
     </section>
