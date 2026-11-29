@@ -242,26 +242,50 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
     assert.equal(badCallback.headers.get('Location'), '/?sign_in=failed&reason=session');
     const oauthCookie = login.headers.get('Set-Cookie').split(';')[0];
     const originalFetch = globalThis.fetch;
+    const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]) };
+    const key = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify']);
+    const jwk = { ...await crypto.subtle.exportKey('jwk', key.publicKey), kid: 'test-key', use: 'sig', alg: 'RS256' };
+    const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const makeToken = async (override = {}) => {
+      const parts = encode({ alg: 'RS256', kid: jwk.kid }) + '.' + encode({
+        iss: 'https://accounts.google.com', aud: env.GOOGLE_CLIENT_ID, exp: seconds() + 60,
+        nonce: google.searchParams.get('nonce'), sub: 'callback-account',
+        email: 'callback@example.com', email_verified: 'true', ...override
+      });
+      const signature = await crypto.subtle.sign(algorithm.name, key.privateKey, new TextEncoder().encode(parts));
+      return parts + '.' + Buffer.from(signature).toString('base64url');
+    };
     try {
+      let token = await makeToken();
       globalThis.fetch = async (url, options) => {
         if (url === 'https://oauth2.googleapis.com/token') {
           const body = new URLSearchParams(options.body);
           assert.equal(body.get('code'), 'test-code');
           assert.match(body.get('code_verifier'), /^[a-f0-9]{64}$/);
-          return Response.json({ access_token: 'provider-token' });
+          return Response.json({ id_token: token });
         }
-        assert.equal(url, 'https://openidconnect.googleapis.com/v1/userinfo');
-        assert.equal(options.headers.Authorization, 'Bearer provider-token');
-        return Response.json({ sub: 'callback-account', email: 'callback@example.com', email_verified: true });
+        assert.equal(url, 'https://www.googleapis.com/oauth2/v3/certs');
+        return Response.json({ keys: [jwk] });
       };
       const callbackUrl = env.LEDGER_ORIGIN + '/api/auth/callback?code=test-code&state=' + google.searchParams.get('state');
-      const callback = await finishLogin({ request: new Request(callbackUrl, { headers: { Cookie: oauthCookie } }), env });
+      const callbackRequest = () => new Request(callbackUrl, { headers: { Cookie: oauthCookie } });
+      const callback = await finishLogin({ request: callbackRequest(), env });
       assert.equal(callback.headers.get('Location'), '/');
       const issued = /__Host-ledger_session=([a-f0-9]{64})/.exec(callback.headers.get('Set-Cookie'))[1];
       const account = await post(onRequestPost, { action: 'read', accountId: 'google:callback-account' }, issued);
       assert.deepEqual(account.data, data());
+      for (const claims of [{ nonce: 'wrong' }, { aud: 'wrong-client' }, { email_verified: false }, { exp: 0 }]) {
+        token = await makeToken(claims);
+        const rejected = await finishLogin({ request: callbackRequest(), env });
+        assert.equal(rejected.headers.get('Location'), '/?sign_in=failed&reason=profile');
+      }
+      const [header, payload, signature] = (await makeToken()).split('.');
+      token = [header, payload, (signature[0] === 'a' ? 'b' : 'a') + signature.slice(1)].join('.');
+      const tampered = await finishLogin({ request: callbackRequest(), env });
+      assert.equal(tampered.headers.get('Location'), '/?sign_in=failed&reason=profile');
       globalThis.fetch = async () => Response.json({ error: 'invalid_grant', error_description: 'Missing code verifier.' }, { status: 400 });
-      const rejected = await finishLogin({ request: new Request(callbackUrl, { headers: { Cookie: oauthCookie } }), env });
+      const rejected = await finishLogin({ request: callbackRequest(), env });
       assert.equal(rejected.headers.get('Location'), '/?sign_in=failed&reason=verification');
     } finally {
       globalThis.fetch = originalFetch;
