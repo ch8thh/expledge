@@ -21,13 +21,15 @@ const sampleWeeks = [1450, 2160, 1820, 2990];
 const sampleTotal = sampleWeeks.reduce((total, amount) => total + amount, 0);
 
 function Brand() {
-  return <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>;
+  return <div className="brand"><img className="brand-mark" src="/ledger-statement-mark.svg" width="34" height="34" alt=""/>Ledger</div>;
 }
 
 function SpendingPreview() {
   return <figure className="welcome-statement" aria-labelledby="statement-title">
-    <figcaption><span id="statement-title">Spending this month</span><small>Sample data</small></figcaption>
-    <strong>{inr(sampleTotal)}</strong>
+    <figcaption>
+      <div><span id="statement-title">Spending this month</span><strong>{inr(sampleTotal)}</strong></div>
+      <small>Sample data</small>
+    </figcaption>
     <div className="statement-chart">
       <div className="statement-axis" aria-hidden="true"><span>₹3k</span><span>₹2k</span><span>₹1k</span><span>₹0</span></div>
       <ol className="statement-weeks" aria-label="Weekly spending">
@@ -68,6 +70,7 @@ function SignedOut({ ledger }) {
   }, [accountPage]);
 
   if (accountPage) return <main className="welcome-account" id="account" ref={heading} tabIndex={-1} aria-label="Ledger account">
+    <div className="account-atmosphere" aria-hidden="true"/>
     <header className="welcome-header">
       <Brand/>
       <a className="account-back" href="#welcome"><ArrowLeft size={16} aria-hidden="true"/>Back to welcome</a>
@@ -85,8 +88,8 @@ function SignedOut({ ledger }) {
       <header className="welcome-header"><Brand/></header>
       <div className="welcome-hero">
         <section className="welcome-intro" aria-labelledby="welcome-title">
-          <h1 id="welcome-title">Know where your money goes.</h1>
-          <p>Track what you spend, see what you can afford, and keep tabs on what friends owe you. All in rupees.</p>
+          <h1 id="welcome-title">Make sense of your spending.</h1>
+          <p>Track expenses, plan your budget, and settle up with friends. All in rupees.</p>
           <a className="button welcome-start" href="#account">Get started<ArrowRight size={19} aria-hidden="true"/></a>
         </section>
         <SpendingPreview/>
