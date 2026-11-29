@@ -1,4 +1,4 @@
-import { pbkdf2, timingSafeEqual } from 'node:crypto';
+import { scrypt, timingSafeEqual } from 'node:crypto';
 import { digest, seconds } from './auth.js';
 
 export const usernamePattern = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
@@ -6,7 +6,7 @@ export const validPassword = value => typeof value === 'string' && value.length 
 
 export function hashPassword(password, salt) {
   return new Promise((resolve, reject) => {
-    pbkdf2(password, salt, 600000, 32, 'sha256', (error, key) => {
+    scrypt(password, salt, 32, { N: 16384, r: 8, p: 5, maxmem: 32 * 1024 * 1024 }, (error, key) => {
       if (error) reject(error);
       else resolve(key.toString('hex'));
     });
