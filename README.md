@@ -2,7 +2,7 @@
 
 **Track spending, bank balance, and monthly budgets in INR.** Ledger is a mobile-first progressive web app designed for iPhone 12. Open it from the Home Screen, or log a purchase from anywhere on your unlocked iPhone using Back Tap.
 
-[Features](#features) · [Architecture](#architecture) · [Deployment](#1-set-up-the-private-google-sheet) · [iPhone setup](#3-install-the-pwa-on-iphone-12) · [Local development](#local-development)
+[Features](#features) · [Architecture](#architecture) · [Deployment](#1-configure-sign-in-and-d1) · [iPhone setup](#3-install-the-pwa-on-iphone-12) · [Local development](#local-development)
 
 ## Features
 
@@ -23,39 +23,29 @@
 | Cloudflare Pages and D1 | Same-origin sync API and database for transactions, rules, and settings. |
 | Apple Shortcuts and Files | Back Tap logger with an independent, file-backed outbox. |
 
-This is a personal deployment. The web app and Shortcut use the same tracker key to access one ledger. Each separate deployment needs its own database and key. The balance PIN controls display in the app.
+Users sign in with Google. Ledger uses the Google account identifier to isolate each user's transactions, rules, and settings in D1. The balance PIN controls display in the app.
 
-## 1. Set up Cloudflare D1
+## 1. Configure sign-in and D1
 
-The repository's Wrangler configuration points to the existing Ledger database. For a separate deployment, create a D1 database, set the project name and database ID in `wrangler.jsonc`, and apply the schema:
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a **Web application** OAuth client. Configure the app's audience and add `https://ledger-expense-tracker.pages.dev/api/auth/callback` as an authorized redirect URI. For a different deployment, use its HTTPS origin and update `LEDGER_ORIGIN` in `wrangler.jsonc`. An external app in Testing can only sign in users on its test-user list.
+2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as encrypted Cloudflare Pages Production secrets. Keep the downloaded Google client configuration out of Git.
+3. For initial migration of the old personal ledger, flush the browser and Shortcut outboxes while the old deployment is still active. Set `LEDGER_LEGACY_OWNER_EMAIL` to the owner's verified Google email before switching deployments. On that owner's first sign-in, Ledger copies the old rows, settings, and rules to the account once. The legacy tables are retained as a backup. Other accounts start empty. Skip this secret for a fresh deployment.
+4. Apply the D1 schema before deploying the application:
 
 ```sh
 npx wrangler d1 migrations apply ledger-expense-tracker-v2 --remote
 ```
 
-In the Pages project, add a long random **encrypted secret** named `LEDGER_TRACKER_KEY` for Production. Keep its value in a password manager. The D1 binding is configured as `LEDGER_DB` in `wrangler.jsonc`.
-
 ## 2. Deploy on Cloudflare Pages
 
-Use the existing Git-connected Pages project with build command `npm run build` and output directory `dist`. Once deployed, open **Settings & Rules → Cloud sync**, enter the tracker key, and tap **Connect**. The header should show **Sync connected**. Use the same key for the Shortcut.
-
-### Move an existing Google Sheets ledger
-
-Before switching the live deployment, flush both outboxes and stop adding entries to the old ledger. Keep the Google Sheet as a backup. Read the old ledger with action `read` and the existing tracker key through its current API. Save the JSON response in a private file outside the repository. The migration helper accepts that response and writes a SQL seed file for an empty D1 database:
-
-```sh
-node scripts/sheets-to-d1.mjs < /path/to/private-ledger-export.json > /path/to/private-ledger-seed.sql
-npx wrangler d1 execute ledger-expense-tracker-v2 --remote --file /path/to/private-ledger-seed.sql
-```
-
-Verify the records after switching Cloud sync. Update the Shortcut URL to the new endpoint. If you reuse the existing tracker key as the Pages secret, the app and Shortcut can continue using it.
+Use the Git-connected Pages project with build command `npm run build` and output directory `dist`. Open the app and choose **Continue with Google**. The app starts syncing automatically after sign-in. The tracker key from the personal deployment is retired.
 
 ## 3. Install the PWA on iPhone 12
 
 1. Visit the **production** URL in **Safari** on an iPhone running iOS 15.4 or newer.
 2. Tap **Share → Add to Home Screen**. Enable **Open as Web App** if shown, then tap **Add**.
-3. Open **Ledger** from the Home Screen. Enter the tracker key there if prompted and let the first sync finish online.
-4. Use **Recalibrate balance** with your current balance and set monthly budgets. Synced rows stay in D1 if iOS clears the web app’s local data. If the app starts empty after a purge, reconnect from Settings. Offline edits still waiting in the browser outbox are subject to device storage retention. The Home Screen app requires no native signing or provisioning renewal.
+3. Open **Ledger** from the Home Screen. Sign in with Google and let the first sync finish online.
+4. Use **Recalibrate balance** with your current balance and set monthly budgets. Synced rows stay in D1 if iOS clears the web app’s local data. Sign in again after a storage purge. Offline edits can be queued while Ledger is open with a verified session. A fresh app launch needs an internet connection to verify the session before showing locally cached account data. The Home Screen app requires no native signing or provisioning renewal.
 
 [Apple’s Home Screen instructions](https://support.apple.com/guide/iphone/iph42ab2f3a7/ios)
 
@@ -67,6 +57,13 @@ Use a local file under **On My iPhone** in Files. The Shortcut writes each entry
 
 1. In Files, create **On My iPhone → Ledger**.
 2. Create a temporary Shortcut with **Text** containing ` ` (a single space), **Set Name** to `ledger-outbox.txt`, then **Save File** to the Ledger folder. Turn **Ask Where to Save** off. Run it once.
+
+### Pair the Shortcut once
+
+1. Sign in to Ledger and choose **Settings & Rules → Back Tap Shortcut → Create pairing code**.
+2. In a temporary setup Shortcut, use **Get Contents of URL** to POST JSON to your Ledger origin followed by `/api/auth/shortcut`. Set `action` to `redeem` and `code` to the generated pairing code.
+3. Read `token` from the response dictionary and save it in a private file under **On My iPhone → Ledger**. The pairing code works once and expires after ten minutes. The device token lasts one year and can be revoked in Ledger Settings.
+4. In **Log Expense**, read the token from that file for the network action. Keep the file and any Shortcut that embeds its contents private. If you change Ledger accounts, finish syncing the old outbox before pairing the Shortcut with the new account.
 
 ### Add actions in this order
 
@@ -80,11 +77,11 @@ Use a local file under **On My iPhone** in Files. The Shortcut writes each entry
    | Field | Value |
    | --- | --- |
    | `action` | `shortcutBatch` |
-   | `key` | the private **LEDGER_TRACKER_KEY** |
+   | `token` | the token read from the private pairing file |
    | `queue` | **Queue** magic variable |
 
 7. Add **Get Dictionary from Input** using the response, then **Get Dictionary Value** for `ok`. In **If** this value is **true**, create **Text** with a single space, **Set Name** to `ledger-outbox.txt`, and **Save File** to the Ledger folder with **Ask Where to Save** off and **Overwrite If File Exists** on. Optionally add **Show Notification** with `Logged`. In **Otherwise**, use the response’s `error` field in a notification. The file stays intact when there is an error.
-8. Run the Shortcut within the editor once while online. Allow access to your local file and Google’s script host if iOS prompts. Avoid overlapping runs while one request is still in progress.
+8. Run the Shortcut within the editor once while online. Allow access to your local file and the Ledger site if iOS prompts. Avoid overlapping runs while one request is still in progress.
 9. Open **Settings → Accessibility → Touch → Back Tap**. Choose **Double Tap** or **Triple Tap**, scroll to **Shortcuts**, and select **Log Expense**. Back Tap opens the native prompt from an unlocked screen without opening Safari.
 
 [Apple’s JSON POST instructions](https://support.apple.com/guide/shortcuts/apd58d46713f/ios) · [Apple’s Back Tap instructions](https://support.apple.com/guide/shortcuts/apd897693606/ios)
@@ -122,7 +119,7 @@ npm run build
 npm run dev
 ```
 
-Use Node.js 22.13 or later. Vite serves the interface for local development. To exercise cloud sync against local D1, add a development-only `LEDGER_TRACKER_KEY` to a gitignored `.dev.vars`, then run:
+Use Node.js 22.13 or later. Run Pages and local D1 together to exercise authentication and sync. For a complete sign-in test, add a localhost callback to a separate Google OAuth client and set the matching `LEDGER_ORIGIN`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` in a gitignored `.dev.vars`.
 
 ```sh
 npm run build

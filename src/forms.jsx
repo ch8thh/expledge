@@ -3,7 +3,7 @@ import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon } from 
 import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
-import { commit, connect, sync } from './store.js';
+import { commit, signOut, sync } from './store.js';
 
 export function Field({ name, children }) {
   return <label className="field"><span>{name}</span>{children}</label>;
@@ -192,9 +192,11 @@ export function BudgetForm({ settings }) {
     </form>;
 }
 
-export function Settings({ darkMode, changeTheme, balance, addCredit, data, trackerKey, status }) {
+export function Settings({ darkMode, changeTheme, balance, addCredit, data, account, pending, status }) {
   const { settings, rules } = data;
-  const [connection, setConnection] = useState('');
+  const [pairCode, setPairCode] = useState('');
+  const [pairMessage, setPairMessage] = useState('');
+  const [pairing, setPairing] = useState(false);
   const [editRule, setEditRule] = useState(null);
   const [categoryError, setCategoryError] = useState('');
   const options = categoryNames(settings);
@@ -212,6 +214,25 @@ export function Settings({ darkMode, changeTheme, balance, addCredit, data, trac
       form.reset();
     }
   }
+  async function manageShortcut(action) {
+    setPairing(true);
+    setPairMessage('');
+    setPairCode('');
+    try {
+      const response = await fetch('/api/auth/shortcut', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, accountId: account.id })
+      });
+      const result = await response.json();
+      if (!result.ok) throw new Error(result.error);
+      if (action === 'create') setPairCode(result.code);
+      else setPairMessage('All Shortcuts disconnected.');
+    } catch (error) {
+      setPairMessage(error.message || 'Shortcut pairing is unavailable.');
+    } finally {
+      setPairing(false);
+    }
+  }
   return <div className="stack">
     <section className="card stack" aria-labelledby="appearance-title">
       <h2 id="appearance-title">Appearance</h2>
@@ -222,15 +243,25 @@ export function Settings({ darkMode, changeTheme, balance, addCredit, data, trac
       </label>
     </section>
     <BalanceSettings balance={balance} addCredit={addCredit}/>
-    <form className="card stack" onSubmit={e => {
-      e.preventDefault();
-      setConnection(connect(new FormData(e.currentTarget).get('key')) ? 'Connection saved.' : 'Sync in progress. Try again in a moment.');
-    }}>
-      <div className="spread"><h2>Cloud sync</h2><Cloud size={18} className="muted"/></div>
-      <Field name="Tracker key"><input key={trackerKey} name="key" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={trackerKey} required/></Field>
-      <div className="actions"><button className="button primary">Connect</button><button className="button subtle" type="button" onClick={() => sync()}>Sync now</button></div>
-      {(status || connection) && <p role="status" className="muted">{status || connection}</p>}
-    </form>
+    <section className="card stack">
+      <div className="spread"><h2>Account</h2><Cloud size={18} className="muted"/></div>
+      <p className="muted account-email">{account.email}</p>
+      {pending > 0 && <p className="muted">{pending} pending. Sign in again on this device to resume sync if you sign out now.</p>}
+      {status && <p role="status" className="muted">{status}</p>}
+      <div className="actions">
+        <button className="button subtle" onClick={() => sync()}>Sync now</button>
+        <button className="button subtle" onClick={() => signOut()}>Sign out</button>
+      </div>
+    </section>
+    <section className="card stack">
+      <h2>Back Tap Shortcut</h2>
+      <div className="actions">
+        <button className="button subtle" disabled={pairing} onClick={() => manageShortcut('create')}>Create pairing code</button>
+        <button className="button subtle" disabled={pairing} onClick={() => manageShortcut('revoke')}>Disconnect all Shortcuts</button>
+      </div>
+      {pairCode && <Field name="Pairing code · expires in 10 minutes"><input readOnly value={pairCode} onFocus={event => event.target.select()}/></Field>}
+      {pairMessage && <p role="status">{pairMessage}</p>}
+    </section>
     <section className="card stack">
       <h2>Custom categories</h2>
       {settings.customCategories?.length > 0 && <ul className="custom-categories">

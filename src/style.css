@@ -262,3 +262,8 @@ dialog::backdrop { background: var(--backdrop); }
 .theme-setting input:checked::before { justify-self: end; background: var(--page); }
 
 .analytics-heading { align-items: end; flex-wrap: wrap; }
+
+.sign-in { min-height: 100dvh; display: grid; place-items: center; padding-block: 24px; }
+.sign-in > .card { width: min(100%, 420px); padding: 24px; }
+.sign-in .brand { margin-bottom: 8px; }
+.account-email { overflow-wrap: anywhere; }

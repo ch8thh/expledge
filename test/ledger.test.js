@@ -3,6 +3,11 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { onRequestPost } from '../functions/api/ledger.js';
+import { onRequestPost as pairShortcut } from '../functions/api/auth/shortcut.js';
+import { onRequestPost as endSession } from '../functions/api/auth/session.js';
+import { onRequestGet as startLogin } from '../functions/api/auth/login.js';
+import { onRequestGet as finishLogin } from '../functions/api/auth/callback.js';
+import { digest, openAccount, seconds } from '../functions/auth.js';
 import { apply, categorize, defaults, fingerprint, merchantName, parseShortcut, transactionTime, compareTransactions } from '../src/domain.js';
 import { metrics, monthEnd } from '../src/finance.js';
 import { detect, mergeStatement, prepareImport, readStatement, statementDate } from '../src/importer.js';
@@ -116,16 +121,21 @@ test('parses CSV files and XLSX worksheet dates on-device', async () => {
   assert.equal(statementDate(sheet.rows[1][0], { ...sheet, spreadsheet: true }), '2027-03-16');
 });
 
-test('D1 sync authenticates requests and safely replays overlapping Shortcut and browser writes', async () => {
+test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping writes', async () => {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(await readFile(new URL('../migrations/0001_ledger.sql', import.meta.url), 'utf8'));
+  for (const name of ['0001_ledger.sql', '0002_accounts.sql']) {
+    sqlite.exec(await readFile(new URL('../migrations/' + name, import.meta.url), 'utf8'));
+  }
   const db = {
     prepare(sql) {
       const statement = sqlite.prepare(sql);
       const bind = (...args) => ({ execute: () => /^SELECT/.test(sql.trim())
         ? { results: statement.all(...args) }
         : { meta: statement.run(...args) } });
-      return { ...bind(), bind };
+      return { ...bind(), bind: (...args) => ({
+        ...bind(...args), first: async () => statement.get(...args) ?? null,
+        run: async () => ({ meta: statement.run(...args) })
+      }) };
     },
     async batch(statements) {
       sqlite.exec('BEGIN');
@@ -139,17 +149,34 @@ test('D1 sync authenticates requests and safely replays overlapping Shortcut and
       }
     }
   };
-  const request = async body => {
-    const response = await onRequestPost({
+  const env = { LEDGER_DB: db, LEDGER_ORIGIN: 'https://example.com', GOOGLE_CLIENT_ID: 'client', GOOGLE_CLIENT_SECRET: 'secret' };
+  const accountId = await openAccount(db, { sub: 'first', email: 'first@example.com' });
+  const otherId = await openAccount(db, { sub: 'second', email: 'second@example.com' });
+  const firstSession = 'a'.repeat(64);
+  const secondSession = 'b'.repeat(64);
+  for (const [token, id] of [[firstSession, accountId], [secondSession, otherId]]) {
+    sqlite.prepare("INSERT INTO ledger_credentials VALUES (?, ?, 'session', ?)").run(await digest(token), id, seconds() + 60);
+  }
+  const post = async (handler, body, token = firstSession, origin = 'https://example.com') => {
+    const response = await handler({
       request: new Request('https://example.com/api/ledger', {
-        method: 'POST', body: JSON.stringify({ key: 'test-key', ...body })
+        method: 'POST', headers: { Origin: origin, Cookie: '__Host-ledger_session=' + token },
+        body: JSON.stringify({ accountId, ...body })
       }),
-      env: { LEDGER_DB: db, LEDGER_TRACKER_KEY: 'test-key' }
+      env
     });
     return response.json();
   };
+  const pair = await post(pairShortcut, { action: 'create' });
+  const paired = await post(pairShortcut, { action: 'redeem', code: pair.code }, '');
+  assert.ok(paired.ok);
+  assert.equal((await post(pairShortcut, { action: 'redeem', code: pair.code }, '')).ok, false);
+  assert.equal((await post(onRequestPost, { action: 'read', token: paired.token }, '')).ok, false);
+  assert.equal((await post(onRequestPost, { action: 'read' }, firstSession, 'https://other.example')).ok, false);
+  assert.equal((await post(onRequestPost, { action: 'read' }, secondSession)).ok, false);
+  const request = body => post(onRequestPost, { token: paired.token, ...body });
   try {
-    assert.equal((await request({ action: 'read', key: 'wrong' })).ok, false);
+    assert.equal((await request({ action: 'shortcut', token: 'wrong' })).ok, false);
     assert.deepEqual((await request({ action: 'read' })).data, data());
     const batch = { action: 'shortcutBatch', queue: 'first-item|' + timestamp + '|1200/4 f dinner\nsecond-item|' + timestamp + '|+500 pocket money' };
     const browser = { action: 'mutate', operation: { rows: [entry('200 f lunch', 'browser-item')], settings: { monthlyBudget: 4000 } } };
@@ -192,6 +219,49 @@ test('D1 sync authenticates requests and safely replays overlapping Shortcut and
     assert.equal(custom.data.settings.categoryBudgets.Healthcare, 1000);
     await request({ action: 'shortcut', id: 'clinic-item', timestamp, line: '100 clinic' });
     assert.equal((await request({ action: 'read' })).data.transactions.find(row => row.id === 'clinic-item').category, 'Healthcare');
+    assert.deepEqual((await post(onRequestPost, { action: 'read', accountId: otherId }, secondSession)).data, data());
+    assert.ok((await post(pairShortcut, { action: 'revoke' })).ok);
+    assert.equal((await request(batch)).ok, false);
+    assert.ok((await post(endSession, {})).ok);
+    assert.equal((await request({ action: 'read' })).ok, false);
+
+    sqlite.prepare('UPDATE ledger_state SET settings = ? WHERE id = 1').run('{"monthlyBudget":2300}');
+    sqlite.prepare('INSERT INTO ledger_transactions VALUES (?, ?)').run('legacy-item', JSON.stringify(entry('300', 'legacy-item')));
+    const ownerId = await openAccount(db, { sub: 'owner', email: 'owner@example.com' }, 'owner@example.com');
+    const ownerState = sqlite.prepare('SELECT settings FROM ledger_accounts WHERE id = ?').get(ownerId);
+    assert.equal(JSON.parse(ownerState.settings).monthlyBudget, 2300);
+    await openAccount(db, { sub: 'owner', email: 'owner@example.com' }, 'owner@example.com');
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM ledger_account_transactions WHERE account_id = ?').get(ownerId).total, 1);
+
+    const login = await startLogin({ request: new Request(env.LEDGER_ORIGIN + '/api/auth/login'), env });
+    const google = new URL(login.headers.get('Location'));
+    assert.equal(google.hostname, 'accounts.google.com');
+    assert.equal(google.searchParams.get('code_challenge_method'), 'S256');
+    assert.match(login.headers.get('Set-Cookie'), /Secure; HttpOnly; SameSite=Lax/);
+    const badCallback = await finishLogin({ request: new Request(env.LEDGER_ORIGIN + '/api/auth/callback?state=wrong&code=test'), env });
+    assert.equal(badCallback.headers.get('Location'), '/?sign_in=failed');
+    const oauthCookie = login.headers.get('Set-Cookie').split(';')[0];
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async (url, options) => {
+        if (url === 'https://oauth2.googleapis.com/token') {
+          assert.equal(options.body.get('code'), 'test-code');
+          assert.match(options.body.get('code_verifier'), /^[a-f0-9]{64}$/);
+          return Response.json({ access_token: 'provider-token' });
+        }
+        assert.equal(url, 'https://openidconnect.googleapis.com/v1/userinfo');
+        assert.equal(options.headers.Authorization, 'Bearer provider-token');
+        return Response.json({ sub: 'callback-account', email: 'callback@example.com', email_verified: true });
+      };
+      const callbackUrl = env.LEDGER_ORIGIN + '/api/auth/callback?code=test-code&state=' + google.searchParams.get('state');
+      const callback = await finishLogin({ request: new Request(callbackUrl, { headers: { Cookie: oauthCookie } }), env });
+      assert.equal(callback.headers.get('Location'), '/');
+      const issued = /__Host-ledger_session=([a-f0-9]{64})/.exec(callback.headers.get('Set-Cookie'))[1];
+      const account = await post(onRequestPost, { action: 'read', accountId: 'google:callback-account' }, issued);
+      assert.deepEqual(account.data, data());
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
 
   } finally {
     sqlite.close();

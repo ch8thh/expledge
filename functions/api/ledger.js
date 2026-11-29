@@ -1,17 +1,8 @@
 import { apply, cleanCategoryName, defaults, normalize, parseShortcut, resolveCategory, validCategoryName, validTime } from '../../src/domain.js';
 
-const send = (payload, status = 200) => Response.json(payload, {
-  status, headers: { 'Cache-Control': 'no-store' }
-});
-const retry = () => send({ ok: false, retry: true, error: 'Ledger sync is unavailable. Changes stay queued.' }, 503);
+import { identity, json as send, sameOrigin, session } from '../auth.js';
 
-async function authorized(key, secret) {
-  if (typeof key !== 'string' || !key || key.length > 1024 || !secret) return false;
-  const encode = value => new TextEncoder().encode(value);
-  const [actual, expected] = await Promise.all([key, secret].map(async value =>
-    new Uint8Array(await crypto.subtle.digest('SHA-256', encode(value)))));
-  return actual.reduce((difference, byte, index) => difference | (byte ^ expected[index]), 0) === 0;
-}
+const retry = () => send({ ok: false, retry: true, error: 'Ledger sync is unavailable. Changes stay queued.' }, 503);
 
 function shortcutOperation(body, data, deleted) {
   let entries = [body];
@@ -77,10 +68,10 @@ function browserOperation(operation, data, deleted) {
   return { ...operation, settings: updates, addCategory, deleteTransaction, rule, rows: activeRows, newCredits };
 }
 
-async function readLedger(db) {
+async function readLedger(db, accountId) {
   const [state, transactions] = await db.batch([
-    db.prepare('SELECT version, settings, rules FROM ledger_state WHERE id = 1'),
-    db.prepare('SELECT id, body FROM ledger_transactions ORDER BY rowid')
+    db.prepare('SELECT version, settings, rules FROM ledger_accounts WHERE id = ?').bind(accountId),
+    db.prepare('SELECT id, body FROM ledger_account_transactions WHERE account_id = ? ORDER BY rowid').bind(accountId)
   ]);
   const row = state.results[0];
   return {
@@ -94,7 +85,7 @@ async function readLedger(db) {
   };
 }
 
-async function writeLedger(db, version, before, after) {
+async function writeLedger(db, accountId, version, before, after) {
   const original = new Map(before.transactions.map(row => [row.id, row]));
   const changed = after.transactions.filter(row => row !== original.get(row.id) &&
     JSON.stringify(row) !== JSON.stringify(original.get(row.id)));
@@ -110,16 +101,16 @@ async function writeLedger(db, version, before, after) {
   for (let index = 0; index < entries.length; index += 25) {
     const chunk = entries.slice(index, index + 25);
     statements.push(db.prepare(`
-      INSERT INTO ledger_transactions (id, body)
-      SELECT value ->> 0, value ->> 1 FROM json_each(?)
-      WHERE (SELECT version FROM ledger_state WHERE id = 1) = ?
-      ON CONFLICT (id) DO UPDATE SET body = excluded.body
-    `).bind(JSON.stringify(chunk), version));
+      INSERT INTO ledger_account_transactions (account_id, id, body)
+      SELECT ?, value ->> 0, value ->> 1 FROM json_each(?)
+      WHERE (SELECT version FROM ledger_accounts WHERE id = ?) = ?
+      ON CONFLICT (account_id, id) DO UPDATE SET body = excluded.body
+    `).bind(accountId, JSON.stringify(chunk), accountId, version));
   }
   statements.push(db.prepare(`
-    UPDATE ledger_state SET version = version + 1, settings = ?, rules = ?
-    WHERE id = 1 AND version = ?
-  `).bind(JSON.stringify(after.settings), JSON.stringify(after.rules), version));
+    UPDATE ledger_accounts SET version = version + 1, settings = ?, rules = ?
+    WHERE id = ? AND version = ?
+  `).bind(JSON.stringify(after.settings), JSON.stringify(after.rules), accountId, version));
   return (await db.batch(statements)).at(-1).meta.changes === 1;
 }
 
@@ -127,17 +118,18 @@ export async function onRequestPost({ request, env }) {
   let body;
   try { body = await request.json(); }
   catch { return send({ ok: false, error: 'Expected JSON.' }, 400); }
-  if (!env.LEDGER_DB || !env.LEDGER_TRACKER_KEY) return retry();
-  if (!await authorized(body?.key, env.LEDGER_TRACKER_KEY)) {
-    return send({ ok: false, error: 'Invalid tracker key.' }, 401);
-  }
-  const shortcut = ['shortcut', 'shortcutBatch'].includes(body.action);
-  if (!shortcut && !['read', 'mutate'].includes(body.action)) {
+  if (!env.LEDGER_DB) return retry();
+  const shortcut = ['shortcut', 'shortcutBatch'].includes(body?.action);
+  if (!shortcut && !['read', 'mutate'].includes(body?.action)) {
     return send({ ok: false, error: 'Unknown operation.' }, 400);
   }
   try {
+    if (!shortcut && !sameOrigin(request)) return send({ ok: false, error: 'Invalid request origin.' }, 403);
+    const account = shortcut ? await identity(env.LEDGER_DB, body.token, 'shortcut') : await session(request, env);
+    if (!account) return send({ ok: false, error: shortcut ? 'Pair this Shortcut in Ledger Settings.' : 'Sign in to Ledger.' }, 401);
+    if (!shortcut && body.accountId !== account.id) return send({ ok: false, error: 'Your session changed.' }, 409);
     for (let attempt = 0; attempt < 4; attempt++) {
-      const { version, data, deleted } = await readLedger(env.LEDGER_DB);
+      const { version, data, deleted } = await readLedger(env.LEDGER_DB, account.id);
       if (body.action === 'read') return send({ ok: true, data });
       let operation;
       try {
@@ -147,7 +139,7 @@ export async function onRequestPost({ request, env }) {
       }
       if (shortcut && !operation.rows.length) return send({ ok: true, accepted: 0 });
       const updated = apply(data, operation);
-      if (await writeLedger(env.LEDGER_DB, version, data, updated)) {
+      if (await writeLedger(env.LEDGER_DB, account.id, version, data, updated)) {
         return send(shortcut ? { ok: true, accepted: operation.rows.length } : { ok: true, data: updated });
       }
     }
