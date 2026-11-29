@@ -33,6 +33,20 @@ test('shorthand, INR splits, credits, and Indian calendar date', () => {
   assert.throws(() => entry('+500/2'), /Invalid/);
 });
 
+test('built-in rules categorize canteens and separate related merchant brands', () => {
+  for (const narration of ['Campus Canteen', 'UPI/782345999021/collegecanteen2211@oksbi', 'DMART CANTEEN', 'Campus Cafeteria']) {
+    assert.equal(categorize(narration, []).category, 'Food');
+  }
+  assert.equal(categorize('Campus Canteen', [{ keyword: 'Campus', category: 'Travel' }]).category, 'Travel');
+  assert.equal(categorize('swiggy instamart', []).category, 'Groceries');
+  assert.equal(categorize('Amazon Prime Video', []).category, 'Entertainment');
+  assert.equal(categorize('Jio BP fuel', []).category, 'Petrol');
+  assert.equal(categorize('UPI/merchant@jio', []).category, 'Uncategorized');
+  assert.equal(categorize('Airtel recharge', []).category, 'Bills & Subscriptions');
+  assert.equal(categorize('Croma', []).category, 'Shopping');
+  assert.equal(categorize('Ixigo', []).category, 'Travel');
+});
+
 test('UPI merchant cleaning, rule precedence and retroactive triage', () => {
   assert.equal(merchantName('UPI/4123894712/ZOMATO LIMITED/paytmqr2810@paytm/HDFC0000123'), 'Zomato Limited');
   assert.equal(categorize('SWIGGY INSTAMART', []).category, 'Groceries');

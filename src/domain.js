@@ -1,13 +1,13 @@
 export const categories = ['Food', 'Travel', 'Petrol', 'Shopping', 'Bills & Subscriptions', 'Entertainment', 'Groceries', 'Uncategorized'];
 export const defaults = { monthlyBudget: 0, categoryBudgets: {}, customCategories: [], baseBalance: 0, lastCalibratedDate: '', recurringTemplates: [] };
 const builtin = [
-  ['Groceries', 'BLINKIT|ZEPTO|INSTAMART|BIGBASKET|DMART|RELIANCE SMART|SUPERMARKET'],
-  ['Food', 'SWIGGY|ZOMATO|DOMINOS|KFC|MCDONALDS|BURGER KING|STARBUCKS|CAFE|RESTAURANT|BAKERY|CANTEEN|EATCLUB|BOX8'],
-  ['Petrol', 'HPCL|BPCL|IOCL|SHELL|NAYARA|PETROL|FUEL|SERVICE STATION|INDIAN OIL|BHARAT PETROLEUM|HINDUSTAN PETROLEUM'],
-  ['Travel', 'UBER|OLA|RAPIDO|NAMMA YATRI|IRCTC|BMTC|BMRCL|METRO|REDBUS|KSRTC|MAKEMYTRIP|INDIGO|FASTAG'],
-  ['Entertainment', 'BOOKMYSHOW|PVR|INOX|NETFLIX|SPOTIFY|YOUTUBE|APPLE|PRIME'],
-  ['Shopping', 'AMAZON|FLIPKART|MYNTRA|AJIO|DECATHLON'],
-  ['Bills & Subscriptions', 'AIRTEL|JIO|VI|BESCOM|ACT FIBRENET']
+  ['Groceries', 'BLINKIT|ZEPTO|INSTAMART|BIGBASKET|BIG BASKET|DMART|D MART|RELIANCE SMART|SMART BAZAAR|SUPERMARKET|GROCERY|GROCERIES|NATURES BASKET|AMAZON FRESH|JIOMART|MORE SUPERMARKET|SPAR HYPERMARKET'],
+  ['Food', 'SWIGGY|ZOMATO|DOMINOS|DOMINO S|KFC|MCDONALDS|MCDONALD S|BURGER KING|STARBUCKS|CAFE|CAFFE|COFFEE BAR|CAFE COFFEE DAY|RESTAURANT|BAKERY|EATCLUB|BOX8|FAASOS|REBEL FOODS|BEHROUZ|EAT SURE|EATSURE|PIZZA HUT|SUBWAY|CHAAYOS|CHAI POINT|BIRYANI|DOSA|DARSHINI|MESS HALL'],
+  ['Petrol', 'HPCL|BPCL|IOCL|SHELL|NAYARA|PETROL|FUEL|SERVICE STATION|INDIAN OIL|INDIANOIL|BHARAT PETROLEUM|HINDUSTAN PETROLEUM|JIO BP|JIOBP'],
+  ['Travel', 'UBER|OLA|RAPIDO|NAMMA YATRI|IRCTC|BMTC|BMRCL|METRO|REDBUS|KSRTC|MAKEMYTRIP|INDIGO|FASTAG|BLUSMART|YATRA|IXIGO|ABHIBUS|CONFIRMTKT|CLEARTRIP|AIR INDIA|AKASA AIR|SPICEJET|GOIBIBO'],
+  ['Entertainment', 'BOOKMYSHOW|BOOK MY SHOW|PVR|INOX|NETFLIX|SPOTIFY|YOUTUBE|APPLE TV|APPLE MUSIC|PRIME VIDEO|AMAZON PRIME|HOTSTAR|SONYLIV|ZEE5|JIOCINEMA|CINEPOLIS|STEAM GAMES'],
+  ['Bills & Subscriptions', 'AIRTEL|JIO|BESCOM|ACT FIBRENET|BSNL|TATA PLAY|TATAPLAY|JIOFIBER|JIO FIBER|VODAFONE IDEA|VI RECHARGE|ELECTRICITY BILL|WATER BILL|GAS BILL|INDANE|BHARAT GAS|HP GAS|GOOGLE ONE|ICLOUD|MICROSOFT 365'],
+  ['Shopping', 'AMAZON|FLIPKART|MYNTRA|AJIO|DECATHLON|MEESHO|NYKAA|TATA CLIQ|CROMA|RELIANCE DIGITAL|SHOPPERS STOP|LIFESTYLE STORES|FIRSTCRY|UNIQLO|IKEA']
 ];
 export const normalize = value => String(value ?? '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}@]+/gu, ' ').trim();
 export const CATEGORY_NAME_LIMIT = 40;
@@ -60,10 +60,17 @@ export function merchantName(raw) {
 }
 export function categorize(raw, rules) {
   const normalized = ' ' + normalize(raw) + ' ';
-  const matches = word => normalize(word) && normalized.includes(' ' + normalize(word) + ' ');
-  const rule = rules.find(row => matches(row.keyword));
-  const match = builtin.find(([, words]) => words.split('|').some(matches));
-  return { category: rule?.category || match?.[0] || 'Uncategorized', merchant: rule?.cleanMerchantName || merchantName(raw) };
+  const matchText = (text, keyword) => {
+    const word = normalize(keyword);
+    return word && text.includes(' ' + word + ' ');
+  };
+  const rule = rules.find(row => matchText(normalized, row.keyword));
+  // Keep the merchant part of a UPI address and drop the payment provider.
+  const merchantText = ' ' + normalize(String(raw ?? '').replace(/([\w.+-]+)@[\w.-]+/g, '$1')) + ' ';
+  const canteen = /(?:^| )\p{L}*canteens?\d*(?= |$)/u.test(merchantText) ||
+    ['cafeteria', 'food court', 'mess hall'].some(word => matchText(merchantText, word));
+  const match = canteen ? 'Food' : builtin.find(([, words]) => words.split('|').some(word => matchText(merchantText, word)))?.[0];
+  return { category: rule?.category || match || 'Uncategorized', merchant: rule?.cleanMerchantName || merchantName(raw) };
 }
 export function bankReference(text) {
   const value = String(text ?? '');
