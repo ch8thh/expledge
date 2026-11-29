@@ -59,7 +59,7 @@ Use the Git-connected Pages project with build command `npm run build` and outpu
 ### First run on either platform
 
 - **Home** opens on transaction entry, with analytics and a spending-month picker below. In **Monthly Budget**, set spending limits and find the PIN-protected balance at the bottom.
-- Use **Recurring bills** for monthly payments. In **Settings & Rules**, you can create custom categories, add categorization rules, import bank statements, connect Gmail bank alerts, or turn on Dark mode. Canteen and cafeteria transactions default to Food unless your saved rules say otherwise.
+- Use **Recurring bills** for monthly payments. In **Settings & Rules**, you can create custom categories, add categorization rules, import bank statements, connect Gmail bank alerts, or turn on Dark mode. 
 - Tap **Sync now** in the header to upload pending changes and fetch the latest account data. A fresh app launch needs an internet connection to check your session. While a verified session is open, offline edits queue on the device.
 
 <a id="4-build-the-back-tap-shortcut"></a>
