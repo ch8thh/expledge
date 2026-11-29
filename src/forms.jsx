@@ -1,6 +1,7 @@
+import BankAlerts from './bank-alerts.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon } from 'lucide-react';
-import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime, balancePinHash, validBalancePin, validBalancePinSetting } from './domain.js';
+import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime, balancePinHash, bankReference, validBalancePin, validBalancePinSetting } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
 import { commit, deleteAccount, signOut, sync } from './store.js';
@@ -8,8 +9,8 @@ import { commit, deleteAccount, signOut, sync } from './store.js';
 export function Field({ name, children }) {
   return <label className="field"><span>{name}</span>{children}</label>;
 }
-export function Category({ value, onChange, options }) {
-  return <select value={value} onChange={e => onChange(e.target.value)}>{options.map(name => <option key={name}>{name}</option>)}</select>;
+export function Category({ value, onChange, options, disabled }) {
+  return <select value={value} disabled={disabled} onChange={e => onChange(e.target.value)}>{options.map(name => <option key={name}>{name}</option>)}</select>;
 }
 export function Dialog({ title, close, children, initialFocus }) {
   const ref = useRef(null);
@@ -359,7 +360,7 @@ export function RecurringBills({ settings }) {
   </div>;
 }
 
-export function Settings({ darkMode, changeTheme, data, account, pending, status }) {
+export function Settings({ darkMode, changeTheme, data, account, pending, status, statementAiAvailable }) {
   const { settings, rules } = data;
   const [pairCode, setPairCode] = useState('');
   const [pairMessage, setPairMessage] = useState('');
@@ -421,7 +422,8 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
         <button className="icon-button" aria-label={'Remove ' + rule.keyword} onClick={() => commit({ removeRule: rule.keyword })}><Trash2 size={16}/></button>
       </div>)}
     </section>
-    <Import data={data}/>
+    <Import data={data} accountId={account.id} aiAvailable={statementAiAvailable}/>
+    <BankAlerts data={data} accountId={account.id}/>
     <section className="card stack">
       <h2>Back Tap Shortcut</h2>
       <div className="actions">
@@ -468,12 +470,15 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
 }
 
 const mapperLabels = { date: 'Transaction date', time: 'Transaction time (optional)', narration: 'Narration', debit: 'Debit / withdrawal', credit: 'Credit / deposit', balance: 'Closing balance' };
-function Import({ data }) {
+function Import({ data, accountId, aiAvailable }) {
   const [sheets, setSheets] = useState([]);
   const [sheet, setSheet] = useState(0);
   const [mapping, setMapping] = useState(null);
   const [newestFirst, setNewestFirst] = useState(false);
   const [monthFirst, setMonthFirst] = useState(false);
+  const [categorizing, setCategorizing] = useState(false);
+  const [categoryMessage, setCategoryMessage] = useState('');
+  const [categoryLimit, setCategoryLimit] = useState(25);
   const [preview, setPreview] = useState(null);
   const [decisions, setDecisions] = useState({});
   const [calibrate, setCalibrate] = useState(true);
@@ -508,6 +513,62 @@ function Import({ data }) {
   const date = preview?.latest?.date;
   const datedRows = preview?.rows.slice(0, 5) ?? [];
   const canCalibrate = date && Number.isFinite(preview.latest.closing) && date <= today() && date >= (data.settings.lastCalibratedDate || '');
+  async function suggestCategories() {
+    setCategorizing(true);
+    setCategoryMessage('');
+    const merchants = [...new Set(preview.rows.filter(({ row }) => row.category === 'Uncategorized')
+      .map(({ row }) => row.merchant.slice(0, 180)))];
+    const suggestions = new Map();
+    let errorMessage = '';
+    try {
+      for (let start = 0; start < merchants.length; start += 40) {
+        const batch = merchants.slice(start, start + 40);
+        const response = await fetch('/api/categorize', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accountId, merchants: batch })
+        });
+        const result = await response.json();
+        if (!result.ok) throw Error(result.error);
+        batch.forEach((name, index) => suggestions.set(name, result.categories[index]));
+      }
+    } catch (error) {
+      errorMessage = error.message || 'AI suggestions are unavailable.';
+    } finally {
+      const allowed = categoryNames(data.settings);
+      let count = 0;
+      const rows = preview.rows.map(item => {
+        const category = suggestions.get(item.row.merchant.slice(0, 180));
+        if (item.row.category !== 'Uncategorized' || !allowed.includes(category) || category === 'Uncategorized') return item;
+        count++;
+        return { ...item, row: { ...item.row, category } };
+      });
+      setPreview({ ...preview, rows });
+      setCategoryMessage([count ? count + ' category suggestions applied. Review them before importing.' : '', errorMessage]
+        .filter(Boolean).join(' ') || 'No additional categories suggested.');
+      setCategorizing(false);
+    }
+  }
+  function reviewStatement() {
+    try {
+      const next = prepareImport(matrix, mapping.line, mapping.mapping, data, newestFirst, new Date(), {
+        monthFirst, date1904: sheets[sheet].date1904, spreadsheet: typeof sheets[sheet].date1904 === 'boolean'
+      });
+      const matches = new Map();
+      for (const { row, candidates } of next.rows) {
+        if (!row.bankReference) continue;
+        const exact = candidates.filter(candidate => candidate.type === row.type && candidate.amount === row.amount &&
+          (candidate.bankReference || bankReference(candidate.rawNarration)) === row.bankReference);
+        if (exact.length === 1) matches.set(row.id, exact[0].id);
+      }
+      const counts = new Map();
+      for (const id of matches.values()) counts.set(id, (counts.get(id) || 0) + 1);
+      setPreview(next);
+      setDecisions(Object.fromEntries([...matches].filter(([, id]) => counts.get(id) === 1)));
+      setMessage('');
+      setCategoryMessage('');
+      setCategoryLimit(25);
+    } catch (error) { setMessage(error.message); }
+  }
   function save() {
     const byId = new Map(data.transactions.map(row => [row.id, row]));
     const known = new Set(data.transactions.filter(row => row.source === 'statement').map(row => row.hash));
@@ -543,12 +604,7 @@ function Import({ data }) {
         <option value="mdy">Month / day / year (01/31/2026)</option>
       </select></Field>
       <label className="check"><input type="checkbox" checked={newestFirst} onChange={e => setNewestFirst(e.target.checked)}/>Newest transactions appear first in this statement</label>
-      <button className="button primary" onClick={() => {
-        try { setPreview(prepareImport(matrix, mapping.line, mapping.mapping, data, newestFirst, new Date(), {
-          monthFirst, date1904: sheets[sheet].date1904, spreadsheet: typeof sheets[sheet].date1904 === 'boolean'
-        })); setDecisions({}); setMessage(''); }
-        catch (error) { setMessage(error.message); }
-      }}>Review import</button>
+      <button className="button primary" onClick={reviewStatement}>Review import</button>
     </section>}
     {preview && <section className="card stack">
       <h2>Review import</h2>
@@ -559,6 +615,24 @@ function Import({ data }) {
           <span>{row.merchant}</span><time dateTime={row.time ? row.date + 'T' + row.time : row.date}>{row.date}{row.time ? ' · ' + row.time : ''}</time>
         </li>)}</ul>
       </details>}
+      {preview.rows.length > 0 && <details>
+        <summary>Review categories</summary>
+        <div className="stack">
+          {aiAvailable && preview.rows.some(({ row }) => row.category === 'Uncategorized') && <>
+            <p className="muted">AI suggestions send cleaned merchant names and your category labels to Gemini.</p>
+            <button className="button subtle" type="button" disabled={categorizing} onClick={suggestCategories}>
+              {categorizing ? 'Getting suggestions…' : 'Suggest categories with AI'}
+            </button>
+          </>}
+          {categoryMessage && <p role="status">{categoryMessage}</p>}
+          {preview.rows.slice(0, categoryLimit).map(({ row }) => <Field key={row.id} name={row.merchant + ' · ' + row.date + ' · ' + inr(row.amount)}>
+            <Category value={row.category} options={categoryNames(data.settings)} onChange={category => setPreview(current => ({
+              ...current, rows: current.rows.map(item => item.row.id === row.id ? { ...item, row: { ...item.row, category } } : item)
+            }))} disabled={categorizing}/>
+          </Field>)}
+          {preview.rows.length > categoryLimit && <button className="text-button" onClick={() => setCategoryLimit(limit => limit + 25)}>Show more categories</button>}
+        </div>
+      </details>}
       {canCalibrate && <label className="check"><input type="checkbox" checked={calibrate} onChange={e => setCalibrate(e.target.checked)}/>Set closing balance to {inr(preview.latest.closing)} as of {date}</label>}
       {preview.rows.filter(item => item.candidates.length).map(({ row, candidates }) => <div className="match stack tight" key={row.id}>
         <strong>{row.merchant} · {inr(row.amount)}</strong><span className="muted">{row.date} · Possible duplicate</span>
@@ -568,8 +642,8 @@ function Import({ data }) {
             Merge with {candidate.merchant} · {inr(candidate.amount)} · {candidate.date}
           </option>)}</select></Field>
       </div>)}
-      <div className="actions"><button className="button subtle" onClick={() => setPreview(null)}>Back</button>
-        <button className="button primary" onClick={save} disabled={preview.rows.some(item => item.candidates.length && !decisions[item.row.id])}>Import statement</button></div>
+      <div className="actions"><button className="button subtle" onClick={() => setPreview(null)} disabled={categorizing}>Back</button>
+        <button className="button primary" onClick={save} disabled={categorizing || preview.rows.some(item => item.candidates.length && !decisions[item.row.id])}>Import statement</button></div>
     </section>}
   </div>;
 }

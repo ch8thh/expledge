@@ -14,6 +14,7 @@ function restore(id) {
 let account = null;
 let state = { data: empty(), queue: [] };
 let checking = true;
+let statementAiAvailable = false;
 let status = '';
 let snapshot;
 let running = false;
@@ -30,7 +31,7 @@ function publish(save = false) {
     try { localStorage.setItem(storageKey(account.id), JSON.stringify(state)); }
     catch { status = 'Device storage is full or unavailable. Keep Ledger open until changes sync.'; }
   }
-  snapshot = { account, checking, syncing: running,
+  snapshot = { account, checking, statementAiAvailable, syncing: running,
     data: state.queue.reduce(apply, state.data), pending: state.queue.length, status };
   listeners.forEach(listener => listener());
 }
@@ -82,6 +83,7 @@ export async function sync() {
     const auth = await response.json();
     if (startingGeneration !== generation || signingOut) return;
     setAccount(auth.account);
+    statementAiAvailable = auth.statementAiAvailable === true;
     checking = false;
     status = '';
     publish();

@@ -65,6 +65,12 @@ export function categorize(raw, rules) {
   const match = builtin.find(([, words]) => words.split('|').some(matches));
   return { category: rule?.category || match?.[0] || 'Uncategorized', merchant: rule?.cleanMerchantName || merchantName(raw) };
 }
+export function bankReference(text) {
+  const value = String(text ?? '');
+  const tagged = /\b(?:upi\s+ref(?:erence)?|ref(?:erence)?|utr|rrn)\s*(?:no\.?|number|id)?\s*[:#-]?\s*([a-z0-9]{8,32})\b/i.exec(value);
+  const upi = /\bupi\s*[\/-]\s*(?:p2[am]\s*[\/-]\s*)?(\d{12})(?=[\/\s-]|$)/i.exec(value);
+  return (tagged?.[1] || upi?.[1] || '').toLowerCase();
+}
 export function fingerprint(row) {
   // The canonical tuple avoids collisions from short integer hashes.
   return JSON.stringify([row.date, round(row.amount), normalize(row.rawNarration), row.type === 'self_transfer' ? '' : row.type]);

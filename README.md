@@ -102,6 +102,23 @@ Other codes include `g` for Groceries, `s` for Shopping, `b` for Bills & Subscri
 2. Restore connectivity and run Back Tap with your next entry. Both lines upload together using their original times. A lost acknowledgement is safe to retry because the server checks the stable entry IDs.
 3. If a malformed input blocks the batch, copy the outbox as a backup and correct the affected line in a text editor. Preserve the ID and timestamp and keep one record per line.
 
+## Statement AI and Gmail bank alerts
+
+Use **Settings & Rules → Import bank statement → Review import → Review categories** to ask Gemini for suggestions or edit categories yourself. Ledger keeps existing rule matches and only sends cleaned merchant names and category labels. A missing key or failed request leaves manual import available.
+
+Under **Settings & Rules → Gmail bank alerts**, connect Gmail, enter up to five exact bank alert sender addresses, and choose a lookback period. Scans continue on a scheduled Worker while Ledger is closed. Review uncertain matches in Settings. Matching alerts can enrich existing transactions. When importing a statement later, reconcile a matching Gmail transaction instead of creating a second record.
+
+Gmail access is read-only. Ledger parses messages from the selected inbox senders, stores only the extracted transaction details and a hashed message identifier, and encrypts the refresh token with an account-bound encryption key. Disconnecting stops scans and clears pending alerts. Previously recorded transactions remain in Ledger and can be deleted from history. Deleting the Ledger account also clears the Gmail connection, alert queue, and processed markers. Ledger’s use of information received from Gmail adheres to the [Google Workspace User Data Policy](https://developers.google.com/workspace/workspace-api-user-data-developer-policy), including Limited Use requirements.
+
+### Enable the integrations
+
+- Apply the D1 migrations using the Pages configuration before deploying.
+- For AI suggestions, set the Cloudflare Pages secret `GEMINI_API_KEY`. Use a project whose service terms permit processing this data. Do not use Gemini's unpaid tier for personal financial data. `GEMINI_MODEL` optionally overrides the default.
+- Enable the Gmail API in a Google Cloud project. Create or update a web OAuth client with `https://ledger-expense-tracker.pages.dev/api/gmail/callback` as an authorized redirect URI. Configure its audience and the `gmail.readonly` scope. Google may require restricted-scope verification, including a security assessment where applicable, before public rollout.
+- Set encrypted secrets `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, and `GMAIL_TOKEN_SECRET` on both Pages and the scheduled Worker. Use the same independently generated 64-character lowercase hexadecimal token secret in both. Changing it requires reconnecting Gmail.
+- Deploy the scheduled Worker using `npx wrangler deploy --config wrangler.gmail.jsonc`. The Worker checks for due connections once a minute. Each scan is bounded, so a long backfill or many connected mailboxes may take multiple runs.
+- Optional AI categorization for Gmail requires a Gemini paid-service project, appropriate Gmail OAuth approval, and explicit end-user consent in Ledger. Set `GEMINI_API_KEY` on both deployments and `GEMINI_GMAIL_CATEGORIZATION=enabled` on both to make that opt-in visible. Email bodies, amounts, dates, and bank references never go to Gemini.
+
 ## How Ledger counts money
 
 - Balance uses full debits and credits after the last calibration. Manual calibration captures a same-day time cutoff for manual and Shortcut entries. A statement balance is treated as the closing balance on the latest dated row. Same-day statement rows are assumed included in a manually calibrated balance because common exports omit posting times. When importing a statement with multiple accounts, opt out of closing-balance calibration if the value covers only one account.

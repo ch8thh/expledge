@@ -32,13 +32,13 @@ function App() {
 }
 
 function Ledger({ ledger }) {
-  const [tab, setTab] = useState(() => new URLSearchParams(location.search).has('restore') ? 'settings' : 'home');
+  const [tab, setTab] = useState(() => ['restore', 'gmail'].some(key => new URLSearchParams(location.search).has(key)) ? 'settings' : 'home');
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark');
   const [filter, setFilter] = useState('all');
   const [editor, setEditor] = useState(null);
   const [savedCount, setSavedCount] = useState(0);
   const [spendMonth, setSpendMonth] = useState('');
-  const { data, account, pending, status, syncing } = ledger;
+  const { data, account, pending, status, syncing, statementAiAvailable } = ledger;
   const m = metrics(data);
   const months = [...new Set([m.month, ...data.transactions.map(row => row.date.slice(0, 7))
     .filter(month => /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month < m.month)])].sort().reverse();
@@ -101,7 +101,7 @@ function Ledger({ ledger }) {
         </div>
       </div>}
       {tab === 'bills' && <RecurringBills settings={data.settings}/>}
-      {tab === 'settings' && <Settings darkMode={darkMode} changeTheme={changeTheme} data={data} account={account} pending={pending} status={status}/>}
+      {tab === 'settings' && <Settings statementAiAvailable={statementAiAvailable} darkMode={darkMode} changeTheme={changeTheme} data={data} account={account} pending={pending} status={status}/>}
     </main>
     <nav className="nav" aria-label="Main navigation"><div>
       {tabs.map(([id, label, , Icon]) => <button key={id} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>

@@ -1,7 +1,7 @@
 import { json, revokeSession, sameOrigin, session, sessionCookie } from '../../auth.js';
 
 export async function onRequestGet({ request, env }) {
-  return json({ account: await session(request, env) });
+  return json({ account: await session(request, env), statementAiAvailable: Boolean(env.GEMINI_API_KEY) });
 }
 
 export async function onRequestPost({ request, env }) {

@@ -1,4 +1,4 @@
-import { categorize, fingerprint, round, transactionTime, validTime } from './domain.js';
+import { bankReference, categorize, fingerprint, round, transactionTime, validTime } from './domain.js';
 
 const aliases = {
   date: ['transaction date','transaction date and time','transaction date time','txn date','txn date time','txn dt','tran date','tran date time','tran dt','date','date time','posting date','booking date','value date'],
@@ -141,7 +141,7 @@ export function prepareImport(matrix, line, columns, data, newestFirst, now = ne
     const row = {
       id: crypto.randomUUID(), timestamp: now.toISOString(), date: key,
       time: statementTime(cells[time], true) ?? statementTime(cells[date]), type: dr ? 'debit' : 'credit',
-      amount: round(dr || cr), myShareAmount: null, ...categorize(rawNarration, data.rules), rawNarration,
+      amount: round(dr || cr), bankReference: bankReference(rawNarration), myShareAmount: null, ...categorize(rawNarration, data.rules), rawNarration,
       source: 'statement', isOutlier: false, isPendingSplit: false
     };
     row.hash = fingerprint(row);
@@ -158,7 +158,8 @@ export function mergeStatement(row, old) {
   if (!old) return row;
   const myShareAmount = old.myShareAmount == null ? null : Math.min(old.myShareAmount, row.amount);
   const time = row.time || (row.date === old.date ? transactionTime(old) : '') || null;
-  return { ...row, time, id: old.id, category: old.category === 'Uncategorized' ? row.category : old.category,
+  return { ...row, time, id: old.id, merchant: old.source === 'gmail' && old.merchant !== 'Unknown merchant' ? old.merchant : row.merchant,
+    bankReference: row.bankReference || old.bankReference, category: old.category === 'Uncategorized' ? row.category : old.category,
     type: old.type, myShareAmount, isOutlier: old.isOutlier,
     isPendingSplit: old.isPendingSplit && row.amount > myShareAmount };
 }

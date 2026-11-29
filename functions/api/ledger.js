@@ -71,7 +71,7 @@ function browserOperation(operation, data, deleted) {
   return { ...operation, settings: updates, addCategory, deleteTransaction, rule, rows: activeRows, newCredits };
 }
 
-async function readLedger(db, accountId) {
+export async function readLedger(db, accountId) {
   const [state, transactions] = await db.batch([
     db.prepare('SELECT version, settings, rules FROM ledger_accounts WHERE id = ? AND EXISTS (SELECT 1 FROM ledger_passwords WHERE account_id = ledger_accounts.id)').bind(accountId),
     db.prepare('SELECT id, body FROM ledger_account_transactions WHERE account_id = ? ORDER BY rowid').bind(accountId)
@@ -89,7 +89,7 @@ async function readLedger(db, accountId) {
   };
 }
 
-async function writeLedger(db, accountId, version, before, after) {
+export async function writeLedger(db, accountId, version, before, after, alert) {
   const original = new Map(before.transactions.map(row => [row.id, row]));
   const changed = after.transactions.filter(row => row !== original.get(row.id) &&
     JSON.stringify(row) !== JSON.stringify(original.get(row.id)));
@@ -100,21 +100,39 @@ async function writeLedger(db, accountId, version, before, after) {
     if (!active.has(id)) entries.push([id, 'null']);
   }
   const statements = [];
-  // Every write shares the same version guard in a single atomic D1 batch.
-  // If a concurrent request won, this entire batch becomes a no-op.
+  const state = `EXISTS (SELECT 1 FROM ledger_accounts WHERE id = ? AND version = ?
+    AND EXISTS (SELECT 1 FROM ledger_passwords WHERE account_id = ledger_accounts.id))`;
+  const pending = alert
+    ? " AND EXISTS (SELECT 1 FROM ledger_bank_alerts WHERE account_id = ? AND id = ? AND state = 'pending')"
+    : '';
+  const connected = alert?.connection
+    ? ' AND EXISTS (SELECT 1 FROM ledger_gmail WHERE account_id = ? AND connection_id = ?)'
+    : '';
+  const guard = [accountId, version, ...(alert ? [accountId, alert.id] : []),
+    ...(alert?.connection ? [accountId, alert.connection] : [])];
+  // The account version, review state, and connection guard share one atomic batch.
   for (let index = 0; index < entries.length; index += 25) {
-    const chunk = entries.slice(index, index + 25);
     statements.push(db.prepare(`
       INSERT INTO ledger_account_transactions (account_id, id, body)
       SELECT ?, value ->> 0, value ->> 1 FROM json_each(?)
-      WHERE (SELECT version FROM ledger_accounts WHERE id = ? AND EXISTS (SELECT 1 FROM ledger_passwords WHERE account_id = ledger_accounts.id)) = ?
+      WHERE ${state}${pending}${connected}
       ON CONFLICT (account_id, id) DO UPDATE SET body = excluded.body
-    `).bind(accountId, JSON.stringify(chunk), accountId, version));
+    `).bind(accountId, JSON.stringify(entries.slice(index, index + 25)), ...guard));
+  }
+  let resolutionSql = '';
+  let resolutionArgs = [];
+  if (alert) {
+    const resolution = 'done:' + crypto.randomUUID();
+    statements.push(db.prepare(`UPDATE ledger_bank_alerts SET state = ?, entry = NULL
+      WHERE account_id = ? AND id = ? AND ${state}${pending}${connected}`)
+      .bind(resolution, accountId, alert.id, ...guard));
+    resolutionSql = ' AND EXISTS (SELECT 1 FROM ledger_bank_alerts WHERE account_id = ? AND id = ? AND state = ?)';
+    resolutionArgs = [accountId, alert.id, resolution];
   }
   statements.push(db.prepare(`
     UPDATE ledger_accounts SET version = version + 1, settings = ?, rules = ?
-    WHERE id = ? AND version = ? AND EXISTS (SELECT 1 FROM ledger_passwords WHERE account_id = ledger_accounts.id)
-  `).bind(JSON.stringify(after.settings), JSON.stringify(after.rules), accountId, version));
+    WHERE id = ? AND version = ? AND EXISTS (SELECT 1 FROM ledger_passwords WHERE account_id = ledger_accounts.id)${resolutionSql}
+  `).bind(JSON.stringify(after.settings), JSON.stringify(after.rules), accountId, version, ...resolutionArgs));
   return (await db.batch(statements)).at(-1).meta.changes === 1;
 }
 

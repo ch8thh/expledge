@@ -27,10 +27,12 @@ export async function onRequestPost({ request, env }) {
     const guard = [await digest(token), id];
     const linked = `EXISTS (SELECT 1 FROM ledger_account_restore WHERE account_id = ledger_accounts.id)
       OR EXISTS (SELECT 1 FROM ledger_legacy_claim WHERE account_id = ledger_accounts.id)`;
-    const [, , , , revoked] = await db.batch([
+    const [, , , , , , revoked] = await db.batch([
       db.prepare(`DELETE FROM ledger_account_transactions WHERE account_id = ? AND ${live}`).bind(id, ...guard),
       db.prepare(`DELETE FROM ledger_auth_attempts WHERE bucket IN (?, ?) AND ${live}`).bind(
         await digest('delete-account:' + id), await digest('login-account:' + account.username), ...guard),
+      db.prepare(`DELETE FROM ledger_gmail WHERE account_id = ? AND ${live}`).bind(id, ...guard),
+      db.prepare(`DELETE FROM ledger_bank_alerts WHERE account_id = ? AND ${live}`).bind(id, ...guard),
       // Keep only an anonymous marker for a consumed restore code.
       db.prepare(`UPDATE ledger_accounts SET email = '', settings = '{}', rules = '[]', version = version + 1
         WHERE id = ? AND (${linked}) AND ${live}`).bind(id, ...guard),
