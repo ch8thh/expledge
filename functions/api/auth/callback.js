@@ -12,6 +12,31 @@ function exchangeFailure(status, { error, error_description: description = '' })
   return status >= 500 || status === 429 ? 'provider' : 'exchange';
 }
 
+async function exchangeCode(form) {
+  const options = {
+    method: 'POST', redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: form.toString()
+  };
+  const endpoints = [
+    'https://oauth2.googleapis.com/token',
+    'https://www.googleapis.com/oauth2/v4/token'
+  ];
+  for (const [index, endpoint] of endpoints.entries()) {
+    try {
+      const response = await fetch(endpoint, options);
+      if (response.ok || (response.status >= 400 && response.status < 429) || index === endpoints.length - 1) {
+        return response;
+      }
+      console.warn('Google OAuth token endpoint unavailable', index, response.status);
+      await response.body?.cancel();
+    } catch (error) {
+      console.warn('Google OAuth token transport failed', index, error.name, error.message);
+    }
+  }
+  return null;
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const clear = cookie(oauthCookie, '', 0);
@@ -27,11 +52,8 @@ export async function onRequestGet({ request, env }) {
       code, code_verifier: verifier, grant_type: 'authorization_code', client_id: env.GOOGLE_CLIENT_ID.trim(),
       client_secret: env.GOOGLE_CLIENT_SECRET.trim(), redirect_uri: env.LEDGER_ORIGIN + '/api/auth/callback'
     });
-    const exchange = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST', redirect: 'error',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-      body: form.toString()
-    });
+    const exchange = await exchangeCode(form);
+    if (!exchange) return fail('provider');
     if (!exchange.ok) {
       const failure = await exchange.json().catch(() => ({}));
       return fail(exchangeFailure(exchange.status, failure));
@@ -57,7 +79,8 @@ export async function onRequestGet({ request, env }) {
         .bind(await digest(session), account, seconds() + lifetime)
     ]);
     return redirect('/', [clear, sessionCookie(session, lifetime)]);
-  } catch {
+  } catch (error) {
+    if (stage === 'exchange') console.warn('Google OAuth exchange failed before completion', error.name, error.message);
     return fail(stage === 'exchange' ? 'provider' : stage);
   }
 }
