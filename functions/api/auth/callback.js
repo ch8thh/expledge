@@ -4,29 +4,37 @@ import { configured, cookie, cookieValue, digest, oauthCookie, openAccount,
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const clear = cookie(oauthCookie, '', 0);
-  const fail = () => redirect('/?sign_in=failed', [clear]);
+  const fail = reason => redirect('/?sign_in=failed&reason=' + reason, [clear]);
   const [state, verifier] = (cookieValue(request, oauthCookie) || '').split('.');
   const code = url.searchParams.get('code');
-  if (!configured(env) || url.origin !== env.LEDGER_ORIGIN || !code ||
-      !validToken(state) || !validToken(verifier) || state !== url.searchParams.get('state')) return fail();
+  if (!configured(env) || url.origin !== env.LEDGER_ORIGIN) return fail('configuration');
+  if (url.searchParams.has('error') || !code) return fail('google');
+  if (!validToken(state) || !validToken(verifier) || state !== url.searchParams.get('state')) return fail('session');
+  let stage = 'exchange';
   try {
     const exchange = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST', redirect: 'error',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         code, code_verifier: verifier, grant_type: 'authorization_code', client_id: env.GOOGLE_CLIENT_ID,
         client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: url.origin + '/api/auth/callback'
       })
     });
-    if (!exchange.ok) return fail();
+    if (!exchange.ok) {
+      const { error } = await exchange.json().catch(() => ({}));
+      return fail(error === 'invalid_client' ? 'configuration' : 'exchange');
+    }
     const { access_token: token } = await exchange.json();
-    if (!token) return fail();
+    if (!token) return fail('exchange');
+    stage = 'profile';
     const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { redirect: 'error', headers: {
       Authorization: 'Bearer ' + token
     } });
-    if (!response.ok) return fail();
+    if (!response.ok) return fail('profile');
     const profile = await response.json();
     if (typeof profile.sub !== 'string' || !profile.sub || typeof profile.email !== 'string' ||
-        !profile.email || profile.email_verified !== true) return fail();
+        !profile.email || profile.email_verified !== true) return fail('profile');
+    stage = 'storage';
     const db = env.LEDGER_DB;
     const account = await openAccount(db, profile, env.LEDGER_LEGACY_OWNER_EMAIL);
     const session = randomToken();
@@ -38,6 +46,6 @@ export async function onRequestGet({ request, env }) {
     ]);
     return redirect('/', [clear, sessionCookie(session, lifetime)]);
   } catch {
-    return fail();
+    return fail(stage);
   }
 }

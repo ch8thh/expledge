@@ -239,7 +239,7 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
     assert.equal(google.searchParams.get('code_challenge_method'), 'S256');
     assert.match(login.headers.get('Set-Cookie'), /Secure; HttpOnly; SameSite=Lax/);
     const badCallback = await finishLogin({ request: new Request(env.LEDGER_ORIGIN + '/api/auth/callback?state=wrong&code=test'), env });
-    assert.equal(badCallback.headers.get('Location'), '/?sign_in=failed');
+    assert.equal(badCallback.headers.get('Location'), '/?sign_in=failed&reason=session');
     const oauthCookie = login.headers.get('Set-Cookie').split(';')[0];
     const originalFetch = globalThis.fetch;
     try {
