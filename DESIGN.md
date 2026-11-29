@@ -65,6 +65,8 @@ Warm stone is the workspace canvas. Plum anchors the desktop navigation, transac
 
 Use Instrument Serif for welcome and page titles and Chivo for labels, controls, and tabular figures. Both fonts are self-hosted and included in the offline shell.
 
-The welcome screen pairs a short introduction and sample spending statement with the account form. At 760px and below, the form follows the introduction, with the statement and feature list below. The statement uses a one-time reveal for the colored amounts, with a static rendering under reduced motion.
+The welcome screen pairs a short introduction and Get started link with a sample statement. At 730px and below, the statement and feature list follow the link in a single column. The statement reveals its weekly spending bars once, with a static rendering under reduced motion. Get started opens the separate account screen.
 
 At 900px and above, the workspace uses a plum rail, a two-column analytics grid, and a split monthly budget layout. On smaller screens, navigation sits at the bottom and the content stacks. The home page starts with transaction entry. Use single rules between activity rows and reserve a soft shadow for the sample statement.
+
+The app mark is a plum statement page with a folded corner and an L cut into it. Use the apricot field across the header, favicon, and install icons.

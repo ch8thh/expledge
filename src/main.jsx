@@ -1,7 +1,7 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CalendarDays, Cloud, House, List, Repeat, Settings2, ReceiptText, Wallet, Users } from 'lucide-react';
-import { metrics, monthName, monthEnd } from './finance.js';
+import { CalendarDays, Cloud, House, List, Repeat, Settings2, ReceiptText, Wallet, Users, ArrowLeft, ArrowRight } from 'lucide-react';
+import { inr, metrics, monthName, monthEnd } from './finance.js';
 import { sync, useLedger } from './store.js';
 import { CashflowSummary, MonthlyBudget, RecentActivity, Transactions } from './views.jsx';
 import { AccountForm, BalanceSettings, BudgetForm, RecurringBills, Settings, TransactionEditor, TransactionForm } from './forms.jsx';
@@ -17,41 +17,92 @@ const tabs = [
   ['settings', 'Settings', 'Settings & Rules', Settings2]
 ];
 
+const sampleWeeks = [1450, 2160, 1820, 2990];
+const sampleTotal = sampleWeeks.reduce((total, amount) => total + amount, 0);
+
+function Brand() {
+  return <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>;
+}
+
+function SpendingPreview() {
+  return <figure className="welcome-statement" aria-labelledby="statement-title">
+    <figcaption><span id="statement-title">Spending this month</span><small>Sample data</small></figcaption>
+    <strong>{inr(sampleTotal)}</strong>
+    <div className="statement-chart">
+      <div className="statement-axis" aria-hidden="true"><span>₹3k</span><span>₹2k</span><span>₹1k</span><span>₹0</span></div>
+      <ol className="statement-weeks" aria-label="Weekly spending">
+        {sampleWeeks.map((amount, index) => <li key={amount}>
+          <span className="sr-only">Week {index + 1}, {inr(amount)}</span>
+          <div className="statement-column" aria-hidden="true">
+            <span className="statement-fill" style={{ height: (amount / 3000) * 100 + '%', '--week': index }}/>
+          </div>
+          <span aria-hidden="true">Week {index + 1}</span>
+        </li>)}
+      </ol>
+    </div>
+    <dl className="statement-categories">
+      <div><dt>Food & groceries</dt><dd>₹3,750</dd></div>
+      <div><dt>Transport</dt><dd>₹2,860</dd></div>
+      <div><dt>Shopping</dt><dd>₹1,810</dd></div>
+    </dl>
+  </figure>;
+}
+
+function SignedOut({ ledger }) {
+  const [accountPage, setAccountPage] = useState(() => location.hash === '#account');
+  const heading = useRef(null);
+  const navigated = useRef(false);
+  useEffect(() => {
+    function onHashChange() {
+      navigated.current = true;
+      setAccountPage(location.hash === '#account');
+    }
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+  useEffect(() => {
+    if (navigated.current) {
+      window.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, [accountPage]);
+
+  if (accountPage) return <main className="welcome-account" id="account" ref={heading} tabIndex={-1} aria-label="Ledger account">
+    <header className="welcome-header">
+      <Brand/>
+      <a className="account-back" href="#welcome"><ArrowLeft size={16} aria-hidden="true"/>Back to welcome</a>
+    </header>
+    <div className="welcome-account-inner">
+      {ledger.checking ? <p role="status">Checking your session…</p> : <>
+        {ledger.status && <p role="status" className="account-status muted">{ledger.status}</p>}
+        <AccountForm onSignedIn={sync}/>
+      </>}
+    </div>
+  </main>;
+
+  return <main className="welcome" id="welcome" ref={heading} tabIndex={-1} aria-labelledby="welcome-title">
+    <div className="welcome-inner">
+      <header className="welcome-header"><Brand/></header>
+      <div className="welcome-hero">
+        <section className="welcome-intro" aria-labelledby="welcome-title">
+          <h1 id="welcome-title">Know where your money goes.</h1>
+          <p>Track what you spend, see what you can afford, and keep tabs on what friends owe you. All in rupees.</p>
+          <a className="button welcome-start" href="#account">Get started<ArrowRight size={19} aria-hidden="true"/></a>
+        </section>
+        <SpendingPreview/>
+      </div>
+      <ul className="welcome-features">
+        <li><ReceiptText aria-hidden="true"/><div><strong>Record & reconcile</strong><p>Log expenses and match them to bank statements.</p></div></li>
+        <li><Wallet aria-hidden="true"/><div><strong>Spend with a plan</strong><p>Set monthly budgets and see your daily allowance.</p></div></li>
+        <li><Users aria-hidden="true"/><div><strong>Keep track of splits</strong><p>See who owes you and what’s still outstanding.</p></div></li>
+      </ul>
+    </div>
+  </main>;
+}
+
 function App() {
   const ledger = useLedger();
-  if (ledger.account) return <Ledger key={ledger.account.id} ledger={ledger}/>;
-  return <main className="welcome">
-    <section className="welcome-story" aria-labelledby="welcome-title">
-      <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>
-      <div className="welcome-intro">
-        <h1 id="welcome-title">Know where your<br className="welcome-break"/> money goes.</h1>
-        <p>Welcome to Ledger, your personal expense tracker in rupees.</p>
-      </div>
-      <figure className="welcome-statement">
-        <figcaption><span>Spending this month</span><small>Sample statement</small></figcaption>
-        <strong>₹8,420</strong>
-        <div className="statement-bar" aria-hidden="true"><span/><span/><span/></div>
-        <dl>
-          <div><dt>Food & groceries</dt><dd>₹3,750</dd></div>
-          <div><dt>Transport</dt><dd>₹2,860</dd></div>
-          <div><dt>Shopping</dt><dd>₹1,810</dd></div>
-        </dl>
-      </figure>
-      <ul className="welcome-features">
-        <li><ReceiptText aria-hidden="true"/>Log expenses and match bank statements</li>
-        <li><Wallet aria-hidden="true"/>Set budgets and see your daily allowance</li>
-        <li><Users aria-hidden="true"/>Track who owes you for split expenses</li>
-      </ul>
-    </section>
-    <section className="welcome-account" aria-label="Ledger account">
-      <div className="welcome-account-inner">
-        {ledger.checking ? <p role="status">Checking your session…</p> : <>
-          {ledger.status && <p role="status" className="account-status muted">{ledger.status}</p>}
-          <AccountForm onSignedIn={sync}/>
-        </>}
-      </div>
-    </section>
-  </main>;
+  return ledger.account ? <Ledger key={ledger.account.id} ledger={ledger}/> : <SignedOut ledger={ledger}/>;
 }
 
 function Ledger({ ledger }) {
@@ -80,7 +131,7 @@ function Ledger({ ledger }) {
   }
   return <div className="ledger-shell">
     <header className="header"><div className="header-inner">
-      <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>
+      <Brand/>
       <button className={'sync-status ' + (status ? 'warn' : '')} onClick={() => sync()} disabled={syncing}>
         <Cloud size={15} aria-hidden="true"/>{syncing ? 'Syncing…' : 'Sync now'}
       </button>

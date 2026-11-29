@@ -47,7 +47,7 @@ export function AccountForm({ onSignedIn }) {
     }
   }
   return <form key={String(signup)} className="stack account-form" onSubmit={submit}>
-    <h2>{signup ? 'Create your account' : 'Log in to Ledger'}</h2>
+    <h1>{signup ? 'Create your account' : 'Log in to Ledger'}</h1>
     <Field name="Username">
       <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
         minLength={3} maxLength={30} pattern={'[A-Za-z0-9][A-Za-z0-9_.\\-]{2,29}'} required/>
