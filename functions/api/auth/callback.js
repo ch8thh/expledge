@@ -1,6 +1,17 @@
 import { configured, cookie, cookieValue, digest, oauthCookie, openAccount,
   randomToken, redirect, seconds, sessionCookie, validToken } from '../../auth.js';
 
+function exchangeFailure(status, { error, error_description: description = '' }) {
+  if (error === 'invalid_client' || error === 'unauthorized_client') return 'configuration';
+  if (error === 'redirect_uri_mismatch' || /redirect.uri/i.test(description)) return 'redirect';
+  if (/verifier|challenge|pkce/i.test(description)) return 'verification';
+  if (/already|redeemed|used/i.test(description)) return 'used';
+  if (/expired/i.test(description)) return 'expired';
+  if (error === 'invalid_grant') return 'code';
+  if (error === 'invalid_request' || error === 'unsupported_grant_type') return 'request';
+  return status >= 500 || status === 429 ? 'provider' : 'exchange';
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const clear = cookie(oauthCookie, '', 0);
@@ -12,17 +23,18 @@ export async function onRequestGet({ request, env }) {
   if (!validToken(state) || !validToken(verifier) || state !== url.searchParams.get('state')) return fail('session');
   let stage = 'exchange';
   try {
+    const form = new URLSearchParams({
+      code, code_verifier: verifier, grant_type: 'authorization_code', client_id: env.GOOGLE_CLIENT_ID.trim(),
+      client_secret: env.GOOGLE_CLIENT_SECRET.trim(), redirect_uri: env.LEDGER_ORIGIN + '/api/auth/callback'
+    });
     const exchange = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST', redirect: 'error',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        code, code_verifier: verifier, grant_type: 'authorization_code', client_id: env.GOOGLE_CLIENT_ID,
-        client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: url.origin + '/api/auth/callback'
-      })
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: form.toString()
     });
     if (!exchange.ok) {
-      const { error } = await exchange.json().catch(() => ({}));
-      return fail(error === 'invalid_client' ? 'configuration' : 'exchange');
+      const failure = await exchange.json().catch(() => ({}));
+      return fail(exchangeFailure(exchange.status, failure));
     }
     const { access_token: token } = await exchange.json();
     if (!token) return fail('exchange');
@@ -46,6 +58,6 @@ export async function onRequestGet({ request, env }) {
     ]);
     return redirect('/', [clear, sessionCookie(session, lifetime)]);
   } catch {
-    return fail(stage);
+    return fail(stage === 'exchange' ? 'provider' : stage);
   }
 }

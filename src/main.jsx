@@ -26,6 +26,13 @@ function App() {
       ['google', 'Google did not authorize sign-in. Try again with an account that has access to Ledger.'],
       ['configuration', 'Ledger could not connect to Google sign-in.'],
       ['exchange', 'Google could not verify this sign-in attempt. Start again from Ledger.'],
+      ['redirect', 'Google rejected Ledger’s callback address.'],
+      ['verification', 'Google rejected Ledger’s sign-in verification code.'],
+      ['used', 'Google says this sign-in was already used. Select Continue with Google to start a fresh attempt.'],
+      ['expired', 'The sign-in expired. Select Continue with Google to start a fresh attempt.'],
+      ['code', 'Google rejected the code it returned to Ledger.'],
+      ['request', 'Google rejected Ledger’s sign-in request.'],
+      ['provider', 'Ledger could not get a response from Google sign-in. Try again shortly.'],
       ['profile', 'Ledger could not verify your Google email address.'],
       ['storage', 'Google verified your account, but Ledger could not open it. Try again shortly.']
     ]);

@@ -245,8 +245,9 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
     try {
       globalThis.fetch = async (url, options) => {
         if (url === 'https://oauth2.googleapis.com/token') {
-          assert.equal(options.body.get('code'), 'test-code');
-          assert.match(options.body.get('code_verifier'), /^[a-f0-9]{64}$/);
+          const body = new URLSearchParams(options.body);
+          assert.equal(body.get('code'), 'test-code');
+          assert.match(body.get('code_verifier'), /^[a-f0-9]{64}$/);
           return Response.json({ access_token: 'provider-token' });
         }
         assert.equal(url, 'https://openidconnect.googleapis.com/v1/userinfo');
@@ -259,6 +260,9 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
       const issued = /__Host-ledger_session=([a-f0-9]{64})/.exec(callback.headers.get('Set-Cookie'))[1];
       const account = await post(onRequestPost, { action: 'read', accountId: 'google:callback-account' }, issued);
       assert.deepEqual(account.data, data());
+      globalThis.fetch = async () => Response.json({ error: 'invalid_grant', error_description: 'Missing code verifier.' }, { status: 400 });
+      const rejected = await finishLogin({ request: new Request(callbackUrl, { headers: { Cookie: oauthCookie } }), env });
+      assert.equal(rejected.headers.get('Location'), '/?sign_in=failed&reason=verification');
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -10,7 +10,7 @@ export async function onRequestGet({ request, env }) {
   const challenge = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.search = new URLSearchParams({
-    client_id: env.GOOGLE_CLIENT_ID, redirect_uri: origin + '/api/auth/callback',
+    client_id: env.GOOGLE_CLIENT_ID.trim(), redirect_uri: origin + '/api/auth/callback',
     response_type: 'code', scope: 'openid email', state, code_challenge: challenge,
     code_challenge_method: 'S256', prompt: 'select_account'
   });
