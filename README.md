@@ -1,8 +1,8 @@
 # Ledger · Personal Expense Tracker
 
-**Track spending, bank balance, and monthly budgets in INR.** Ledger is a mobile-first progressive web app designed for iPhone 12. Open it from the Home Screen, or log a purchase from anywhere on your unlocked iPhone using Back Tap.
+**Track spending, bank balance, and monthly budgets in INR.** Ledger is an installable web app for Android and iOS. Open Ledger from the home screen on either platform. On compatible iPhones, launch the Log Expense Shortcut with Back Tap or the Action Button.
 
-[Features](#features) · [Architecture](#architecture) · [Deployment](#1-configure-sign-in-and-d1) · [iPhone setup](#3-install-the-pwa-on-iphone-12) · [Local development](#local-development)
+[Features](#features) · [Architecture](#architecture) · [Deployment](#1-configure-sign-in-and-d1) · [Android and iOS setup](#3-set-up-ledger-on-android-or-ios) · [Local development](#local-development)
 
 ## Features
 
@@ -12,7 +12,7 @@
 | Budgets and forecasts | Shows monthly and category limits, a safe daily allowance, and a month-end forecast that accounts for one-offs and upcoming bills. |
 | Split expenses | Deducts the full payment from your bank balance, counts your share toward the budget, and tracks money owed to you. |
 | Statement import | Reads CSV and XLSX on your device, detects common Indian bank formats, cleans UPI narrations, and flags possible duplicates for review. |
-| Back Tap logging | Uses three prompts for amount, category, and an optional note. Choose an existing category or create a new one. A local outbox retries pending expenses. |
+| iPhone expense Shortcut | Uses three prompts for amount, category, and an optional note. Choose an existing category or create a new one. A local outbox retries pending expenses. |
 | Spending analytics | Switch months on Home to see category breakdown, daily and cumulative spending, weekday versus weekend averages, top merchants, and six months of cashflow. |
 | Gmail bank alerts | Scans past and future alerts from authorized bank senders, applies category rules, and queues uncertain matches for review. |
 
@@ -22,7 +22,7 @@
 | --- | --- |
 | React, Vite, Tailwind CSS, Lucide, and Recharts | Installable frontend with a cached app shell, optimistic updates, and a browser outbox. |
 | Cloudflare Pages and D1 | Same-origin sync API and database for transactions, rules, and settings. |
-| Apple Shortcuts and Files | Back Tap logger with an independent, file-backed outbox. |
+| Apple Shortcuts and Files | Log Expense Shortcut with an independent, file-backed outbox. |
 
 Users create a Ledger account with a username and password. Ledger isolates each user's transactions, rules, and settings in D1. The balance PIN controls display in the app.
 
@@ -40,20 +40,33 @@ For the owner of the previous personal ledger, optionally set `LEDGER_OWNER_CLAI
 
 Use the Git-connected Pages project with build command `npm run build` and output directory `dist`. Open the app and choose **Create an account** or **Log in**. Sync starts automatically after login. Keep the account password somewhere safe. Self-service password recovery is unavailable.
 
-## 3. Install the PWA on iPhone 12
+## 3. Set up Ledger on Android or iOS
 
-1. Visit the **production** URL in **Safari** on an iPhone running iOS 15.4 or newer.
+### Android
+
+1. Open [Ledger](https://ledger-expense-tracker.pages.dev/) in Chrome.
+2. Tap **More (⋮) → Install and create shortcut → Install**. Depending on the Chrome version, the menu may say **Install app**. Open Ledger from the launcher and log in. [Chrome’s web app installation instructions](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid)
+3. Use **New transaction** on Home to log an expense.
+
+### iPhone and iPad
+
+1. Open [Ledger](https://ledger-expense-tracker.pages.dev/) in Safari.
 2. Tap **Share → Add to Home Screen**. Enable **Open as Web App** if shown, then tap **Add**.
-3. Open **Ledger** from the Home Screen. Create an account or log in and let the first sync finish online.
-4. **Home** opens on transaction entry, with **Analytics** and a spending-month picker below. In **Monthly Budget**, set spending limits and find the PIN-protected balance at the bottom. Set your own four-digit PIN before revealing it.
-5. Use **Recurring bills** for monthly payments. Under **Settings & Rules**, you can create custom categories, add categorization rules, import bank statements, connect Gmail bank alerts, or turn on Dark mode. Canteen and cafeteria transactions default to Food. Your saved rules take priority.
-6. Tap **Sync now** in the header to upload pending changes and fetch the latest account data. A fresh app launch needs an internet connection to check your session. While a verified session is open, offline edits queue on the device.
+3. Launch Ledger from the Home Screen and log in. On a compatible iPhone, [set up Log Expense](#4-set-up-iphone-expense-shortcuts) to open the three prompts with Back Tap or the Action Button.
 
 [Apple’s Home Screen instructions](https://support.apple.com/guide/iphone/iph42ab2f3a7/ios)
 
-## 4. Build the Back Tap Shortcut
+### First run on either platform
 
-Back Tap asks for **Amount → Category → Optional note**, in that order. Use the numeric input for amount and a single-selection list for category. The list uses full category names and includes an option to create one. Use Ledger itself for credits, self-transfers, and split expenses.
+- **Home** opens on transaction entry, with analytics and a spending-month picker below. In **Monthly Budget**, set spending limits and find the PIN-protected balance at the bottom.
+- Use **Recurring bills** for monthly payments. In **Settings & Rules**, you can create custom categories, add categorization rules, import bank statements, connect Gmail bank alerts, or turn on Dark mode. Canteen and cafeteria transactions default to Food unless your saved rules say otherwise.
+- Tap **Sync now** in the header to upload pending changes and fetch the latest account data. A fresh app launch needs an internet connection to check your session. While a verified session is open, offline edits queue on the device.
+
+<a id="4-build-the-back-tap-shortcut"></a>
+
+## 4. Set up iPhone expense shortcuts
+
+The **Log Expense** Shortcut asks for **Amount → Category → Optional note**, in that order. Use the numeric input for amount and a single-selection list for category. The list uses full category names and includes an option to create one. Use Ledger itself for credits, self-transfers, and split expenses.
 
 ### Pair and initialize the local files
 
@@ -83,11 +96,23 @@ Back Tap asks for **Amount → Category → Optional note**, in that order. Use 
 7. Use **Get Text from Input** on the Dictionary, then **Base64 Encode** with line breaks set to **None**. Create a **Text** action with literal `v2:` immediately followed by the encoded result. Use **Append to Text File** to append that line to **Ledger → ledger-outbox.txt**, with **Make New Line** on. Save the entry before any network request.
 8. Read **ledger-outbox.txt** as **Queue**. POST JSON to `https://ledger-expense-tracker.pages.dev/api/ledger` with Text fields `action` = `shortcutBatch`, `token` = **Token**, and `queue` = **Queue**.
 9. If the response dictionary’s `ok` is true, replace the outbox with a single space and overwrite **ledger-categories.json** with the response dictionary as JSON text. Keep **ledger-pairing.json** for the token. If the upload fails, keep the outbox so the next run can retry. Avoid overlapping Shortcut runs.
-10. Run **Log Expense** once in the Shortcuts editor. Then open **Settings → Accessibility → Touch → Back Tap** and assign **Log Expense** to **Double Tap** or **Triple Tap**.
+10. Run **Log Expense** once in the Shortcuts editor. Allow access to the local Ledger folder and the Ledger site if iOS asks. Then assign the Shortcut to either trigger below.
 
 To refresh the picker after adding categories in Ledger without logging an expense, POST `action` = `shortcutCategories` and `token` = **Token** to `/api/ledger`, then save the successful response to **ledger-categories.json**. Offline runs use the last saved picker. If you switch Ledger accounts, sync the old outbox before pairing with the new account.
 
-[Apple’s list picker instructions](https://support.apple.com/guide/shortcuts/apd4dcacc115/ios) · [Apple’s JSON POST instructions](https://support.apple.com/guide/shortcuts/apd58d46713f/ios) · [Apple’s Back Tap instructions](https://support.apple.com/guide/shortcuts/apd897693606/ios)
+[Apple’s list picker instructions](https://support.apple.com/guide/shortcuts/apd4dcacc115/ios) · [Apple’s JSON POST instructions](https://support.apple.com/guide/shortcuts/apd58d46713f/ios)
+
+### Launch it with Back Tap
+
+Open **Settings → Accessibility → Touch → Back Tap**. Select **Double Tap** or **Triple Tap**, then choose **Log Expense** under **Shortcuts**. Use the gesture while your iPhone is unlocked to bring up the expense prompts. [Apple’s Back Tap guide](https://support.apple.com/guide/shortcuts/apd897693606/ios)
+
+### Launch it with the Action Button
+
+1. On an iPhone with an Action Button, open **Settings → Action Button**.
+2. Swipe to **Shortcut**, tap **Choose a Shortcut**, and select **Log Expense**.
+3. While your iPhone is unlocked, press and hold the Action Button. The Shortcut opens the numeric amount prompt, then the category picker, then the optional note prompt. Confirm the expense in Ledger after the first run. You can assign the same Shortcut to both Back Tap and the Action Button.
+
+[Apple’s Action Button Shortcut guide](https://support.apple.com/guide/shortcuts/run-shortcuts-with-the-action-button-apdfea15680b/ios)
 
 ## Statement AI and Gmail bank alerts
 
