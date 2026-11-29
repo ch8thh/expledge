@@ -44,7 +44,7 @@ Use the Git-connected Pages project with build command `npm run build` and outpu
 1. Visit the **production** URL in **Safari** on an iPhone running iOS 15.4 or newer.
 2. Tap **Share → Add to Home Screen**. Enable **Open as Web App** if shown, then tap **Add**.
 3. Open **Ledger** from the Home Screen. Create an account or log in and let the first sync finish online.
-4. Use **Recalibrate balance** with your current balance and set monthly budgets. Synced rows stay in D1 if iOS clears the web app’s local data. Sign in again after a storage purge. Offline edits can be queued while Ledger is open with a verified session. A fresh app launch needs an internet connection to verify the session before showing locally cached account data. The Home Screen app requires no native signing or provisioning renewal.
+4. Use **Monthly Budget → Total available balance** to set your balance PIN or recalibrate your balance. Set spending limits on the same tab. Synced rows stay in D1 if iOS clears the web app’s local data. Sign in again after a storage purge. Offline edits can be queued while Ledger is open with a verified session. A fresh app launch needs an internet connection to verify the session before showing locally cached account data. The Home Screen app requires no native signing or provisioning renewal.
 
 [Apple’s Home Screen instructions](https://support.apple.com/guide/iphone/iph42ab2f3a7/ios)
 

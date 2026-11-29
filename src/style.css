@@ -267,3 +267,6 @@ dialog::backdrop { background: var(--backdrop); }
 .sign-in > .card { width: min(100%, 420px); padding: 24px; }
 .sign-in .brand { margin-bottom: 8px; }
 .account-email { overflow-wrap: anywhere; }
+
+.budget-balance { grid-column: 1 / -1; }
+.sync-status:disabled { opacity: .7; cursor: default; }

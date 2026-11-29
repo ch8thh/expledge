@@ -249,6 +249,6 @@
   ],
   "narrative": {
     "northStar": "Budget Dispatch",
-    "overview": "Budget Dispatch opens with an inline transaction form, with analytics and recent activity below. Monthly budget has its own page for safe daily spending, limits, and forecasts. Settings masks the available balance until the user enters a PIN."
+    "overview": "Budget Dispatch opens with an inline transaction form, with analytics and recent activity below. Monthly budget has its own page for safe daily spending, limits, and forecasts. Monthly Budget keeps the available balance at the bottom and masks it until the user enters their own PIN."
   }
 }

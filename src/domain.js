@@ -20,6 +20,16 @@ export function resolveCategory(settings, value) {
 export function validCategoryName(name) {
   return Boolean(normalize(name)) && name.length <= CATEGORY_NAME_LIMIT;
 }
+export const validBalancePin = pin => typeof pin === 'string' && /^[0-9]{4}$/.test(pin);
+export function validBalancePinSetting(setting) {
+  return typeof setting?.salt === 'string' && /^[a-f0-9-]{36}$/.test(setting.salt) &&
+    typeof setting.hash === 'string' && /^[a-f0-9]{64}$/.test(setting.hash);
+}
+export async function balancePinHash(pin, salt) {
+  const bytes = new TextEncoder().encode('ledger-balance-pin:' + salt + ':' + pin);
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+    byte => byte.toString(16).padStart(2, '0')).join('');
+}
 export const round = n => Math.round(n * 100) / 100;
 export const indiaDate = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date).filter(part => part.type !== 'literal').reduce((obj, part) => ({ ...obj, [part.type]: part.value }), {});
 export const today = (date = new Date()) => {

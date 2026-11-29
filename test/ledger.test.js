@@ -6,8 +6,9 @@ import { onRequestPost } from '../functions/api/ledger.js';
 import { onRequestPost as pairShortcut } from '../functions/api/auth/shortcut.js';
 import { onRequestPost as endSession } from '../functions/api/auth/session.js';
 import { onRequestPost as passwordAuth } from '../functions/api/auth/password.js';
+import { onRequestPost as eraseAccount } from '../functions/api/auth/account.js';
 import { onRequestPost as restoreLedger } from '../functions/api/auth/restore.js';
-import { apply, categorize, defaults, fingerprint, merchantName, parseShortcut, transactionTime, compareTransactions } from '../src/domain.js';
+import { apply, categorize, defaults, fingerprint, merchantName, parseShortcut, transactionTime, compareTransactions, balancePinHash, validBalancePin } from '../src/domain.js';
 import { metrics, monthEnd } from '../src/finance.js';
 import { detect, mergeStatement, prepareImport, readStatement, statementDate } from '../src/importer.js';
 
@@ -234,6 +235,16 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
     await request({ action: 'shortcut', id: 'clinic-item', timestamp, line: '100 clinic' });
     assert.equal((await request({ action: 'read' })).data.transactions.find(row => row.id === 'clinic-item').category, 'Healthcare');
     assert.deepEqual((await post(onRequestPost, { action: 'read', accountId: otherId }, secondSession)).data, data());
+    assert.equal(validBalancePin('0123'), true);
+    assert.equal(validBalancePin('123'), false);
+    const salt = crypto.randomUUID();
+    const balancePin = { salt, hash: await balancePinHash('0123', salt) };
+    assert.notEqual(await balancePinHash('2211', salt), balancePin.hash);
+    const setPin = pin => request({ action: 'mutate', operation: { settings: { balancePin: pin } } });
+    assert.equal((await setPin('0123')).ok, false);
+    assert.ok((await setPin(balancePin)).ok);
+    assert.deepEqual((await request({ action: 'read' })).data.settings.balancePin, balancePin);
+    assert.equal((await post(onRequestPost, { action: 'read', accountId: otherId }, secondSession)).data.settings.balancePin, undefined);
     assert.ok((await post(pairShortcut, { action: 'revoke' })).ok);
     assert.equal((await request(batch)).ok, false);
     assert.ok((await post(endSession, {})).ok);
@@ -249,6 +260,15 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
     const restored = await post(onRequestPost, { action: 'read', accountId: owner.account.id }, owner.token);
     assert.equal(restored.data.settings.monthlyBudget, 2300);
     assert.equal(restored.data.transactions[0].id, 'legacy-item');
+    assert.equal((await post(eraseAccount, { accountId: owner.account.id, password: 'a completely wrong password' }, owner.token)).ok, false);
+    assert.ok((await post(eraseAccount, { accountId: owner.account.id, password }, owner.token)).ok);
+    assert.equal((await authenticate('login', 'owner')).status, 401);
+    assert.equal((await post(onRequestPost, { action: 'read', accountId: owner.account.id }, owner.token)).ok, false);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM ledger_account_transactions WHERE account_id = ?').get(owner.account.id).count, 0);
+    assert.equal(sqlite.prepare('SELECT email FROM ledger_accounts WHERE id = ?').get(owner.account.id).email, '');
+    assert.equal((await restore(env.LEDGER_OWNER_CLAIM_CODE, otherId, secondSession)).ok, undefined);
+    assert.ok((await post(eraseAccount, { accountId: otherId, password }, secondSession)).ok);
+    assert.equal(sqlite.prepare('SELECT id FROM ledger_accounts WHERE id = ?').get(otherId), undefined);
     for (let attempt = 0; attempt < 8; attempt++) await authenticate('login', 'first', 'a completely wrong password');
     assert.equal((await authenticate('login', 'first', 'a completely wrong password')).status, 429);
   } finally {

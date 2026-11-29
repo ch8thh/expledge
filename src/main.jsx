@@ -4,7 +4,7 @@ import { CalendarDays, Cloud, House, List, Settings2, Upload } from 'lucide-reac
 import { metrics, monthName, monthEnd } from './finance.js';
 import { sync, useLedger } from './store.js';
 import { CashflowSummary, MonthlyBudget, RecentActivity, Transactions } from './views.jsx';
-import { AccountForm, BudgetForm, Import, Settings, TransactionEditor, TransactionForm } from './forms.jsx';
+import { AccountForm, BalanceSettings, BudgetForm, Import, Settings, TransactionEditor, TransactionForm } from './forms.jsx';
 import './style.css';
 
 const Analytics = lazy(() => import('./analytics.jsx'));
@@ -38,7 +38,7 @@ function Ledger({ ledger }) {
   const [editor, setEditor] = useState(null);
   const [savedCount, setSavedCount] = useState(0);
   const [spendMonth, setSpendMonth] = useState('');
-  const { data, account, pending, status } = ledger;
+  const { data, account, pending, status, syncing } = ledger;
   const m = metrics(data);
   const months = [...new Set([m.month, ...data.transactions.map(row => row.date.slice(0, 7))
     .filter(month => /^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) && month < m.month)])].sort().reverse();
@@ -58,9 +58,10 @@ function Ledger({ ledger }) {
   return <>
     <header className="header"><div className="header-inner">
       <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>
-      <button className={'sync-status ' + (status ? 'warn' : '')} onClick={() => navigate('settings')}>
-        <Cloud size={15}/>{pending ? pending + ' pending' : status ? 'Sync issue' : 'Sync connected'}
+      <button className={'sync-status ' + (status ? 'warn' : '')} onClick={() => sync()} disabled={syncing}>
+        <Cloud size={15} aria-hidden="true"/>{syncing ? 'Syncing…' : 'Sync now'}
       </button>
+      <span className="sr-only" role="status">{status || (pending ? pending + ' changes pending' : '')}</span>
     </div></header>
     <main className="layout" id="main">
       {tab !== 'home' && <div className="page-title">
@@ -95,9 +96,12 @@ function Ledger({ ledger }) {
       {tab === 'budget' && <div className="monthly-budget">
         <MonthlyBudget m={m} settings={data.settings} openSplits={() => { setFilter('pending'); navigate('transactions'); }}/>
         <BudgetForm settings={data.settings}/>
+        <div className="budget-balance">
+          <BalanceSettings balance={m.balance} balancePin={data.settings.balancePin} addCredit={() => setEditor({ initialType: 'credit' })}/>
+        </div>
       </div>}
       {tab === 'import' && <Import data={data}/>}
-      {tab === 'settings' && <Settings darkMode={darkMode} changeTheme={changeTheme} balance={m.balance} addCredit={() => setEditor({ initialType: 'credit' })} data={data} account={account} pending={pending} status={status}/>}
+      {tab === 'settings' && <Settings darkMode={darkMode} changeTheme={changeTheme} data={data} account={account} pending={pending} status={status}/>}
     </main>
     <nav className="nav" aria-label="Main navigation"><div>
       {tabs.map(([id, label, , Icon]) => <button key={id} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>

@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon } from 'lucide-react';
-import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime } from './domain.js';
+import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime, balancePinHash, validBalancePin, validBalancePinSetting } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
-import { commit, signOut, sync } from './store.js';
+import { commit, deleteAccount, signOut, sync } from './store.js';
 
 export function Field({ name, children }) {
   return <label className="field"><span>{name}</span>{children}</label>;
@@ -195,29 +195,61 @@ function Calibrate({ balance, close }) {
   </Dialog>;
 }
 
-function BalanceSettings({ balance, addCredit }) {
-  const [revealed, setRevealed] = useState(false);
+function PinField({ label, name, inputRef, onChange, invalid }) {
+  return <Field name={label}>
+    <input ref={inputRef} name={name} type="password" inputMode="numeric" autoComplete="off"
+      pattern="[0-9]{4}" maxLength={4} required aria-invalid={invalid} onChange={onChange}/>
+  </Field>;
+}
+
+export function BalanceSettings({ balance, addCredit, balancePin }) {
+  const lock = validBalancePinSetting(balancePin) ? balancePin : null;
+  const [revealedHash, setRevealedHash] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [pinError, setPinError] = useState('');
+  const [busy, setBusy] = useState(false);
   const pinInput = useRef(null);
-  function toggleBalance() {
-    if (revealed) {
-      setRevealed(false);
-      return;
-    }
+  const revealed = Boolean(lock && revealedHash === lock.hash);
+  const creating = dialog === 'setup';
+  const changing = dialog === 'change';
+  const editing = creating || changing;
+  function openPin(next) {
     setPinError('');
-    setDialog('pin');
+    setDialog(next);
   }
-  function revealBalance(event) {
+  function closePin() {
+    if (!busy) setDialog(null);
+  }
+  async function submitPin(event) {
     event.preventDefault();
-    const pin = new FormData(event.currentTarget).get('pin');
-    if (pin !== '2211') {
-      setPinError('Incorrect PIN. Try again.');
-      event.currentTarget.elements.pin.select();
-      return;
+    const fields = new FormData(event.currentTarget);
+    const current = fields.get('current');
+    const next = fields.get('pin');
+    setBusy(true);
+    setPinError('');
+    try {
+      if (!creating && (!lock || !validBalancePin(current) || await balancePinHash(current, lock.salt) !== lock.hash)) {
+        setPinError('Incorrect PIN. Try again.');
+        pinInput.current?.select();
+        return;
+      }
+      if (editing) {
+        if (!validBalancePin(next) || next !== fields.get('confirm')) {
+          setPinError('Enter the same four-digit PIN twice.');
+          return;
+        }
+        const salt = crypto.randomUUID();
+        commit({ settings: { balancePin: { salt, hash: await balancePinHash(next, salt) } } });
+        setRevealedHash(null);
+      } else {
+        setRevealedHash(lock.hash);
+      }
+      setDialog(null);
+    } catch {
+      setPinError('Could not check your PIN. Try again.');
+    } finally {
+      setBusy(false);
     }
-    setRevealed(true);
-    setDialog(null);
   }
   const VisibilityIcon = revealed ? EyeOff : Eye;
   return <section className="card stack" aria-labelledby="available-balance-title">
@@ -226,23 +258,32 @@ function BalanceSettings({ balance, addCredit }) {
       <strong className="balance" aria-live="polite">
         {revealed ? inr(balance) : <span aria-label="Balance hidden">****</span>}
       </strong>
-      <button className="icon-button" type="button" aria-label={revealed ? 'Hide balance' : 'Reveal balance'} onClick={toggleBalance}>
+      <button className="icon-button" type="button" aria-label={revealed ? 'Hide balance' : lock ? 'Reveal balance' : 'Set balance PIN'}
+        onClick={() => revealed ? setRevealedHash(null) : openPin(lock ? 'reveal' : 'setup')}>
         <VisibilityIcon size={20} aria-hidden="true"/>
       </button>
     </div>
     <div className="actions">
       <button className="button primary" type="button" onClick={addCredit}><ArrowDownLeft size={16}/> Credit</button>
       <button className="button subtle" type="button" onClick={() => setDialog('calibrate')}>Recalibrate balance</button>
+      <button className="button subtle" type="button" onClick={() => openPin(lock ? 'change' : 'setup')}>
+        {lock ? 'Change balance PIN' : 'Set balance PIN'}
+      </button>
     </div>
-    {dialog === 'pin' && <Dialog title="Reveal balance" initialFocus={pinInput} close={() => setDialog(null)}>
-      <form className="stack" onSubmit={revealBalance}>
-        <Field name="Four-digit PIN">
-          <input ref={pinInput} name="pin" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4}
-            title="Enter exactly four digits" required aria-invalid={Boolean(pinError)}
-            onChange={() => setPinError('')}/>
-        </Field>
-        {pinError && <p role="alert" className="danger">{pinError}</p>}
-        <button className="button primary">Reveal balance</button>
+    {(editing || dialog === 'reveal') && <Dialog title={creating ? 'Set balance PIN' : changing ? 'Change balance PIN' : 'Reveal balance'}
+      initialFocus={pinInput} close={closePin}>
+      <form className="stack" onSubmit={submitPin}>
+        <fieldset className="stack" disabled={busy}>
+          {!creating && <PinField label={changing ? 'Current PIN' : 'Four-digit PIN'} name="current" inputRef={pinInput}
+            invalid={Boolean(pinError)} onChange={() => setPinError('')}/>}
+          {editing && <>
+            <PinField label="New four-digit PIN" name="pin" inputRef={creating ? pinInput : undefined}
+              onChange={() => setPinError('')}/>
+            <PinField label="Confirm new PIN" name="confirm" onChange={() => setPinError('')}/>
+          </>}
+          {pinError && <p role="alert" className="danger">{pinError}</p>}
+          <button className="button primary">{editing ? 'Save PIN' : 'Reveal balance'}</button>
+        </fieldset>
       </form>
     </Dialog>}
     {dialog === 'calibrate' && <Calibrate balance={revealed ? balance : undefined} close={() => setDialog(null)}/>}
@@ -263,7 +304,36 @@ export function BudgetForm({ settings }) {
     </form>;
 }
 
-export function Settings({ darkMode, changeTheme, balance, addCredit, data, account, pending, status }) {
+function DeleteAccount() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function confirm(event) {
+    event.preventDefault();
+    const password = new FormData(event.currentTarget).get('password');
+    setBusy(true);
+    setError('');
+    try { await deleteAccount(password); }
+    catch (error) { setError(error instanceof TypeError ? 'Could not reach Ledger. Try again online.' : error.message); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <button className="button delete-expense" type="button" onClick={() => { setError(''); setOpen(true); }}>Delete account</button>
+    {open && <Dialog title="Delete your account" close={() => { if (!busy) setOpen(false); }}>
+      <form className="stack" onSubmit={confirm}>
+        <p>This permanently deletes your Ledger account, its transactions, budgets and rules, and disconnects your Back Tap Shortcuts.</p>
+        <Field name="Account password"><input name="password" type="password" autoComplete="current-password" required disabled={busy}/></Field>
+        {error && <p role="alert" className="danger">{error}</p>}
+        <div className="actions">
+          <button className="button subtle" type="button" onClick={() => setOpen(false)} disabled={busy}>Keep account</button>
+          <button className="button delete-expense" disabled={busy}>{busy ? 'Deleting…' : 'Permanently delete account'}</button>
+        </div>
+      </form>
+    </Dialog>}
+  </>;
+}
+
+export function Settings({ darkMode, changeTheme, data, account, pending, status }) {
   const { settings, rules } = data;
   const [pairCode, setPairCode] = useState('');
   const [pairMessage, setPairMessage] = useState('');
@@ -305,47 +375,6 @@ export function Settings({ darkMode, changeTheme, balance, addCredit, data, acco
     }
   }
   return <div className="stack">
-    <section className="card stack" aria-labelledby="appearance-title">
-      <h2 id="appearance-title">Appearance</h2>
-      <label className="theme-setting">
-        <Moon size={18} aria-hidden="true"/>
-        <span>Dark mode</span>
-        <input type="checkbox" role="switch" checked={darkMode} onChange={event => changeTheme(event.target.checked)}/>
-      </label>
-    </section>
-    <BalanceSettings balance={balance} addCredit={addCredit}/>
-    <section className="card stack">
-      <div className="spread"><h2>Account</h2><Cloud size={18} className="muted"/></div>
-      <p className="muted account-email">{account.username}</p>
-      {pending > 0 && <p className="muted">{pending} pending. Sign in again on this device to resume sync if you sign out now.</p>}
-      {status && <p role="status" className="muted">{status}</p>}
-      <div className="actions">
-        <button className="button subtle" onClick={() => sync()}>Sync now</button>
-        <button className="button subtle" onClick={() => signOut()}>Sign out</button>
-      </div>
-    </section>
-    {new URLSearchParams(location.search).has('restore') && <RestoreLedger accountId={account.id}/>}
-    <section className="card stack">
-      <h2>Back Tap Shortcut</h2>
-      <div className="actions">
-        <button className="button subtle" disabled={pairing} onClick={() => manageShortcut('create')}>Create pairing code</button>
-        <button className="button subtle" disabled={pairing} onClick={() => manageShortcut('revoke')}>Disconnect all Shortcuts</button>
-      </div>
-      {pairCode && <Field name="Pairing code · expires in 10 minutes"><input readOnly value={pairCode} onFocus={event => event.target.select()}/></Field>}
-      {pairMessage && <p role="status">{pairMessage}</p>}
-    </section>
-    <section className="card stack">
-      <h2>Custom categories</h2>
-      {settings.customCategories?.length > 0 && <ul className="custom-categories">
-        {settings.customCategories.map(name => <li className="chip" key={name}>{name}</li>)}
-      </ul>}
-      <form className="stack" onSubmit={createCategory}>
-        <Field name="Category name"><input name="category" placeholder="e.g. Healthcare" required maxLength={CATEGORY_NAME_LIMIT}
-          aria-invalid={Boolean(categoryError)} onChange={() => setCategoryError('')}/></Field>
-        {categoryError && <p role="alert" className="danger">{categoryError}</p>}
-        <button className="button subtle">Add category</button>
-      </form>
-    </section>
     <section className="card stack">
       <h2>Recurring monthly bills</h2>
       {settings.recurringTemplates.map(item => <div key={item.id} className="spread"><span>{item.name} <small className="muted">· Day {item.day}</small></span><strong>{inr(item.amount)}</strong>
@@ -367,12 +396,52 @@ export function Settings({ darkMode, changeTheme, balance, addCredit, data, acco
       </form>
     </section>
     <section className="card stack">
+      <h2>Custom categories</h2>
+      {settings.customCategories?.length > 0 && <ul className="custom-categories">
+        {settings.customCategories.map(name => <li className="chip" key={name}>{name}</li>)}
+      </ul>}
+      <form className="stack" onSubmit={createCategory}>
+        <Field name="Category name"><input name="category" placeholder="e.g. Healthcare" required maxLength={CATEGORY_NAME_LIMIT}
+          aria-invalid={Boolean(categoryError)} onChange={() => setCategoryError('')}/></Field>
+        {categoryError && <p role="alert" className="danger">{categoryError}</p>}
+        <button className="button subtle">Add category</button>
+      </form>
+    </section>
+    <section className="card stack">
       <div className="spread"><h2>Categorization rules</h2><button className="text-button" onClick={() => setEditRule({ keyword: '', category: 'Food', cleanMerchantName: '' })}>Add rule</button></div>
       {!rules.length && <p className="muted">Built-in keywords are active. Add a rule here or from Uncategorized triage.</p>}
       {rules.map(rule => <div key={rule.keyword} className="spread">
         <button className="text-button" onClick={() => setEditRule({ ...rule, original: rule.keyword })}>{rule.keyword}</button><span className="muted">{rule.category}</span>
         <button className="icon-button" aria-label={'Remove ' + rule.keyword} onClick={() => commit({ removeRule: rule.keyword })}><Trash2 size={16}/></button>
       </div>)}
+    </section>
+    <section className="card stack">
+      <h2>Back Tap Shortcut</h2>
+      <div className="actions">
+        <button className="button subtle" disabled={pairing} onClick={() => manageShortcut('create')}>Create pairing code</button>
+        <button className="button subtle" disabled={pairing} onClick={() => manageShortcut('revoke')}>Disconnect all Shortcuts</button>
+      </div>
+      {pairCode && <Field name="Pairing code · expires in 10 minutes"><input readOnly value={pairCode} onFocus={event => event.target.select()}/></Field>}
+      {pairMessage && <p role="status">{pairMessage}</p>}
+    </section>
+    <section className="card stack" aria-labelledby="appearance-title">
+      <h2 id="appearance-title">Appearance</h2>
+      <label className="theme-setting">
+        <Moon size={18} aria-hidden="true"/>
+        <span>Dark mode</span>
+        <input type="checkbox" role="switch" checked={darkMode} onChange={event => changeTheme(event.target.checked)}/>
+      </label>
+    </section>
+    {new URLSearchParams(location.search).has('restore') && <RestoreLedger accountId={account.id}/>}
+    <section className="card stack">
+      <div className="spread"><h2>Account settings</h2><Cloud size={18} className="muted"/></div>
+      <p className="muted account-email">{account.username}</p>
+      {pending > 0 && <p className="muted">{pending} pending. Sign in again on this device to resume sync if you sign out now.</p>}
+      {status && <p role="status" className="muted">{status}</p>}
+      <div className="actions">
+        <button className="button subtle" onClick={() => signOut()}>Sign out</button>
+        <DeleteAccount/>
+      </div>
     </section>
     {editRule && <Dialog title="Categorization rule" close={() => setEditRule(null)}>
       <form className="stack" onSubmit={e => {

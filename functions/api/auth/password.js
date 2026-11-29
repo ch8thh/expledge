@@ -33,14 +33,18 @@ export async function onRequestPost({ request, env }) {
     const lifetime = 30 * 86400;
     const statements = [
       db.prepare('DELETE FROM ledger_credentials WHERE expires <= ?').bind(seconds()),
-      db.prepare("INSERT INTO ledger_credentials (digest, account_id, kind, expires) VALUES (?, ?, 'session', ?)")
-        .bind(await digest(token), id, seconds() + lifetime)
+      db.prepare(`INSERT INTO ledger_credentials (digest, account_id, kind, expires)
+        SELECT ?, ?, 'session', ? WHERE EXISTS (SELECT 1 FROM ledger_passwords WHERE account_id = ? AND hash = ?)`)
+        .bind(await digest(token), id, seconds() + lifetime, id, hash)
     ];
     if (signup) statements.unshift(
       db.prepare('INSERT INTO ledger_accounts (id, email) VALUES (?, ?)').bind(id, username),
       db.prepare('INSERT INTO ledger_passwords (account_id, username, salt, hash) VALUES (?, ?, ?, ?)').bind(id, username, salt, hash)
     );
-    try { await db.batch(statements); }
+    try {
+      const results = await db.batch(statements);
+      if (results.at(-1).meta.changes !== 1) return json({ error: 'Incorrect username or password.' }, 401);
+    }
     catch (error) {
       if (signup && await db.prepare('SELECT username FROM ledger_passwords WHERE username = ?').bind(username).first()) {
         return json({ error: 'That username is taken.' }, 409);

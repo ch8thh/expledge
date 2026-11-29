@@ -95,7 +95,7 @@ components:
 
 ## Overview
 
-**Budget Dispatch** opens with an inline transaction form. The home page shows spending analytics and recent activity below it. Monthly budget has its own page for the safe daily allowance, spending limits, and forecast. Settings masks the available balance until the user enters a PIN.
+**Budget Dispatch** opens with an inline transaction form. The home page shows spending analytics and recent activity below it. Monthly budget has its own page for the safe daily allowance, spending limits, and forecast. Monthly Budget keeps the available balance at the bottom and masks it until the user enters their own PIN.
 
 ## Colors
 

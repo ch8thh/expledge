@@ -30,7 +30,7 @@ function publish(save = false) {
     try { localStorage.setItem(storageKey(account.id), JSON.stringify(state)); }
     catch { status = 'Device storage is full or unavailable. Keep Ledger open until changes sync.'; }
   }
-  snapshot = { account, checking,
+  snapshot = { account, checking, syncing: running,
     data: state.queue.reduce(apply, state.data), pending: state.queue.length, status };
   listeners.forEach(listener => listener());
 }
@@ -74,6 +74,7 @@ export async function sync() {
     return;
   }
   running = true;
+  publish();
   const startingGeneration = generation;
   try {
     const response = await fetchWithTimeout('/api/auth/session', { cache: 'no-store' }, 15000);
@@ -105,6 +106,7 @@ export async function sync() {
     publish();
   } finally {
     running = false;
+    publish();
     if (rerun) { rerun = false; void sync(); }
   }
 }
@@ -120,6 +122,26 @@ export async function signOut() {
     publish();
   } catch {
     status = 'Could not sign out. Try again when you’re online.';
+    publish();
+  } finally {
+    signingOut = false;
+  }
+}
+
+export async function deleteAccount(password) {
+  if (!account || signingOut) throw new Error('Log in to Ledger first.');
+  const accountId = account.id;
+  signingOut = true;
+  try {
+    const response = await fetchWithTimeout('/api/auth/account', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accountId, password })
+    }, 15000);
+    const result = await response.json();
+    if (!result.ok) throw new Error(result.error || 'Could not delete your account.');
+    try { localStorage.removeItem(storageKey(accountId)); } catch {}
+    setAccount(null);
+    status = 'Account deleted.';
     publish();
   } finally {
     signingOut = false;

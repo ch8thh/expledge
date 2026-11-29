@@ -1,4 +1,4 @@
-import { apply, cleanCategoryName, defaults, normalize, parseShortcut, resolveCategory, validCategoryName, validTime } from '../../src/domain.js';
+import { apply, cleanCategoryName, defaults, normalize, parseShortcut, resolveCategory, validCategoryName, validTime, validBalancePinSetting } from '../../src/domain.js';
 
 import { identity, json as send, sameOrigin, session } from '../auth.js';
 
@@ -60,6 +60,9 @@ function browserOperation(operation, data, deleted) {
     ids.add(row.id);
     hashes.add(row.hash);
   }
+  if (operation.settings && Object.hasOwn(operation.settings, 'balancePin') && !validBalancePinSetting(operation.settings.balancePin)) {
+    throw new Error('Invalid balance PIN settings.');
+  }
   const updates = operation.settings?.categoryBudgets
     ? { ...operation.settings, categoryBudgets: Object.fromEntries(Object.entries(operation.settings.categoryBudgets)
       .map(([name, amount]) => [resolveCategory(settings, name), amount])
@@ -70,10 +73,11 @@ function browserOperation(operation, data, deleted) {
 
 async function readLedger(db, accountId) {
   const [state, transactions] = await db.batch([
-    db.prepare('SELECT version, settings, rules FROM ledger_accounts WHERE id = ?').bind(accountId),
+    db.prepare('SELECT version, settings, rules FROM ledger_accounts WHERE id = ? AND EXISTS (SELECT 1 FROM ledger_passwords WHERE account_id = ledger_accounts.id)').bind(accountId),
     db.prepare('SELECT id, body FROM ledger_account_transactions WHERE account_id = ? ORDER BY rowid').bind(accountId)
   ]);
   const row = state.results[0];
+  if (!row) return null;
   return {
     version: row.version,
     deleted: new Set(transactions.results.filter(item => item.body === 'null').map(item => item.id)),
@@ -103,13 +107,13 @@ async function writeLedger(db, accountId, version, before, after) {
     statements.push(db.prepare(`
       INSERT INTO ledger_account_transactions (account_id, id, body)
       SELECT ?, value ->> 0, value ->> 1 FROM json_each(?)
-      WHERE (SELECT version FROM ledger_accounts WHERE id = ?) = ?
+      WHERE (SELECT version FROM ledger_accounts WHERE id = ? AND EXISTS (SELECT 1 FROM ledger_passwords WHERE account_id = ledger_accounts.id)) = ?
       ON CONFLICT (account_id, id) DO UPDATE SET body = excluded.body
     `).bind(accountId, JSON.stringify(chunk), accountId, version));
   }
   statements.push(db.prepare(`
     UPDATE ledger_accounts SET version = version + 1, settings = ?, rules = ?
-    WHERE id = ? AND version = ?
+    WHERE id = ? AND version = ? AND EXISTS (SELECT 1 FROM ledger_passwords WHERE account_id = ledger_accounts.id)
   `).bind(JSON.stringify(after.settings), JSON.stringify(after.rules), accountId, version));
   return (await db.batch(statements)).at(-1).meta.changes === 1;
 }
@@ -129,7 +133,9 @@ export async function onRequestPost({ request, env }) {
     if (!account) return send({ ok: false, error: shortcut ? 'Pair this Shortcut in Ledger Settings.' : 'Sign in to Ledger.' }, 401);
     if (!shortcut && body.accountId !== account.id) return send({ ok: false, error: 'Your session changed.' }, 409);
     for (let attempt = 0; attempt < 4; attempt++) {
-      const { version, data, deleted } = await readLedger(env.LEDGER_DB, account.id);
+      const current = await readLedger(env.LEDGER_DB, account.id);
+      if (!current) return send({ ok: false, error: 'Sign in to Ledger.' }, 401);
+      const { version, data, deleted } = current;
       if (body.action === 'read') return send({ ok: true, data });
       let operation;
       try {
