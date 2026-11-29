@@ -31,11 +31,6 @@ Ledger combines quick mobile expense entry with on-device import of Indian bank 
 - Spending analysis includes category totals, daily and cumulative spending, weekday and weekend averages, top merchants, and six months of cash flow.
 - Bank statement files are parsed on the device. Possible duplicates and matches to manual or Shortcut entries can be reviewed before reconciliation.
 
-## Evidence on Hand
-
-- [Original README](../ledger-original/README.md) documents installation, Shortcut input examples, statement reconciliation, and calculation rules.
-- [Original finance code](../ledger-original/src/finance.js), [statement importer](../ledger-original/src/importer.js), and [tests](../ledger-original/test) provide implementation references.
-
 ## Product Principles
 
 - Make purchases quick to capture and keep queued entries available for retry.
