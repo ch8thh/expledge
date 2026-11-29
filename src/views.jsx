@@ -3,7 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, ChevronRight, Users, Trend
 import { categories, compareTransactions, transactionTime } from './domain.js';
 import { inr } from './finance.js';
 
-const colors = ['#79c9ae','#94a8e1','#e3af72','#ba9fda','#81b9cd','#d896a5','#a8bb7c','#71717a'];
+const colors = Array.from({ length: 8 }, (_, index) => 'var(--category-' + (index + 1) + ')');
 export const categoryColor = name => colors[categories.indexOf(name)] || colors[7];
 const tone = ratio => ratio >= .9 ? 'danger' : ratio >= .75 ? 'warn' : 'good';
 

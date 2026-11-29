@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CalendarDays, Cloud, House, List, Repeat, Settings2 } from 'lucide-react';
+import { CalendarDays, Cloud, House, List, Repeat, Settings2, ReceiptText, Wallet, Users } from 'lucide-react';
 import { metrics, monthName, monthEnd } from './finance.js';
 import { sync, useLedger } from './store.js';
 import { CashflowSummary, MonthlyBudget, RecentActivity, Transactions } from './views.jsx';
@@ -20,13 +20,36 @@ const tabs = [
 function App() {
   const ledger = useLedger();
   if (ledger.account) return <Ledger key={ledger.account.id} ledger={ledger}/>;
-  return <main className="layout sign-in">
-    <section className="card stack">
+  return <main className="welcome">
+    <section className="welcome-story" aria-labelledby="welcome-title">
       <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>
-      {ledger.checking ? <p role="status">Checking your session…</p> : <>
-        {ledger.status && <p role="status" className="muted">{ledger.status}</p>}
-        <AccountForm onSignedIn={sync}/>
-      </>}
+      <div className="welcome-intro">
+        <h1 id="welcome-title">Know where your<br className="welcome-break"/> money goes.</h1>
+        <p>Welcome to Ledger, your personal expense tracker in rupees.</p>
+      </div>
+      <figure className="welcome-statement">
+        <figcaption><span>Spending this month</span><small>Sample statement</small></figcaption>
+        <strong>₹8,420</strong>
+        <div className="statement-bar" aria-hidden="true"><span/><span/><span/></div>
+        <dl>
+          <div><dt>Food & groceries</dt><dd>₹3,750</dd></div>
+          <div><dt>Transport</dt><dd>₹2,860</dd></div>
+          <div><dt>Shopping</dt><dd>₹1,810</dd></div>
+        </dl>
+      </figure>
+      <ul className="welcome-features">
+        <li><ReceiptText aria-hidden="true"/>Log expenses and match bank statements</li>
+        <li><Wallet aria-hidden="true"/>Set budgets and see your daily allowance</li>
+        <li><Users aria-hidden="true"/>Track who owes you for split expenses</li>
+      </ul>
+    </section>
+    <section className="welcome-account" aria-label="Ledger account">
+      <div className="welcome-account-inner">
+        {ledger.checking ? <p role="status">Checking your session…</p> : <>
+          {ledger.status && <p role="status" className="account-status muted">{ledger.status}</p>}
+          <AccountForm onSignedIn={sync}/>
+        </>}
+      </div>
     </section>
   </main>;
 }
@@ -48,14 +71,14 @@ function Ledger({ ledger }) {
   function changeTheme(next) {
     setDarkMode(next);
     document.documentElement.dataset.theme = next ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]').content = next ? '#101725' : '#f0f3f8';
+    document.querySelector('meta[name="theme-color"]').content = next ? '#1b161a' : '#f2ede6';
     try { localStorage.setItem('ledger-theme', next ? 'dark' : 'light'); } catch {}
   }
   function navigate(next) {
     setTab(next);
     window.scrollTo(0, 0);
   }
-  return <>
+  return <div className="ledger-shell">
     <header className="header"><div className="header-inner">
       <div className="brand"><img className="brand-mark" src="/ledger-mark.svg" width="34" height="34" alt=""/>Ledger</div>
       <button className={'sync-status ' + (status ? 'warn' : '')} onClick={() => sync()} disabled={syncing}>
@@ -63,14 +86,14 @@ function Ledger({ ledger }) {
       </button>
       <span className="sr-only" role="status">{status || (pending ? pending + ' changes pending' : '')}</span>
     </div></header>
-    <main className="layout" id="main">
+    <main className={'layout layout-' + tab} id="main">
       {tab !== 'home' && <div className="page-title">
         <h1>{tabs.find(([id]) => id === tab)[2]}</h1>
         {tab === 'budget' && <p>{monthName(m.month)}</p>}
       </div>}
       {tab === 'home' && <div className="home">
         <section className="entry-panel" aria-labelledby="new-transaction-title">
-          <h1 id="new-transaction-title">New transaction</h1>
+          <div className="entry-heading"><h1 id="new-transaction-title">New transaction</h1><ReceiptText size={24} aria-hidden="true"/></div>
           <TransactionForm key={savedCount} inline rules={data.rules} settings={data.settings}
             onSaved={() => setSavedCount(count => count + 1)}/>
           <p role="status" className="entry-status">{savedCount > 0 && <span key={savedCount}>Transaction saved.</span>}</p>
@@ -109,7 +132,7 @@ function Ledger({ ledger }) {
       </button>)}
     </div></nav>
     {editor && <TransactionEditor {...editor} rules={data.rules} settings={data.settings} close={() => setEditor(null)}/>}
-  </>;
+  </div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

@@ -1,6 +1,6 @@
 import BankAlerts from './bank-alerts.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
-import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon } from 'lucide-react';
+import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon, ArrowRight } from 'lucide-react';
 import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime, balancePinHash, bankReference, validBalancePin, validBalancePinSetting } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
@@ -46,8 +46,8 @@ export function AccountForm({ onSignedIn }) {
       setBusy(false);
     }
   }
-  return <form key={String(signup)} className="stack" onSubmit={submit}>
-    <h1>{signup ? 'Create your account' : 'Log in to Ledger'}</h1>
+  return <form key={String(signup)} className="stack account-form" onSubmit={submit}>
+    <h2>{signup ? 'Create your account' : 'Log in to Ledger'}</h2>
     <Field name="Username">
       <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
         minLength={3} maxLength={30} pattern={'[A-Za-z0-9][A-Za-z0-9_.\\-]{2,29}'} required/>
@@ -58,9 +58,9 @@ export function AccountForm({ onSignedIn }) {
     </Field>
     {signup && <p className="muted">Use at least 12 characters for your password.</p>}
     {error && <p role="alert" className="danger">{error}</p>}
-    <button className="button primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}</button>
+    <button className="button primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}<ArrowRight size={18} aria-hidden="true"/></button>
     <button type="button" className="text-button" disabled={busy} onClick={() => { setError(''); setSignup(value => !value); }}>
-      {signup ? 'Already have an account? Log in' : 'New to Ledger? Create an account'}
+      {signup ? <>Already have an account? <strong>Log in</strong></> : <>New to Ledger? <strong>Create an account</strong></>}
     </button>
   </form>;
 }
@@ -401,7 +401,7 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
       setPairing(false);
     }
   }
-  return <div className="stack">
+  return <div className="settings-grid">
     <section className="card stack">
       <h2>Custom categories</h2>
       {settings.customCategories?.length > 0 && <ul className="custom-categories">
