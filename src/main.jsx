@@ -10,11 +10,11 @@ import './style.css';
 const Analytics = lazy(() => import('./analytics.jsx'));
 
 const tabs = [
-  ['home', 'Home', 'New transaction', House],
-  ['transactions', 'Transactions', 'Transactions', List],
-  ['budget', 'Monthly budget', 'Monthly budget', CalendarDays],
-  ['bills', 'Recurring bills', 'Recurring monthly bills', Repeat],
-  ['settings', 'Settings', 'Settings & Rules', Settings2]
+  ['home', 'Home', 'New transaction', House, 'Home'],
+  ['transactions', 'Transactions', 'Transactions', List, 'Activity'],
+  ['budget', 'Monthly budget', 'Monthly budget', CalendarDays, 'Budget'],
+  ['bills', 'Recurring bills', 'Recurring monthly bills', Repeat, 'Bills'],
+  ['settings', 'Settings', 'Settings & Rules', Settings2, 'Settings']
 ];
 
 const sampleWeeks = [1450, 2160, 1820, 2990];
@@ -89,15 +89,15 @@ function SignedOut({ ledger }) {
       <div className="welcome-hero">
         <section className="welcome-intro" aria-labelledby="welcome-title">
           <h1 id="welcome-title">Make sense of your spending.</h1>
-          <p>Track expenses, plan your budget, and settle up with friends. All in rupees.</p>
+          <p>Your personal expense tracker in rupees.</p>
           <a className="button welcome-start" href="#account">Get started<ArrowRight size={19} aria-hidden="true"/></a>
         </section>
         <SpendingPreview/>
       </div>
       <ul className="welcome-features">
-        <li><ReceiptText aria-hidden="true"/><div><strong>Record & reconcile</strong><p>Log expenses and match them to bank statements.</p></div></li>
-        <li><Wallet aria-hidden="true"/><div><strong>Spend with a plan</strong><p>Set monthly budgets and see your daily allowance.</p></div></li>
-        <li><Users aria-hidden="true"/><div><strong>Keep track of splits</strong><p>See who owes you and what’s still outstanding.</p></div></li>
+        <li><ReceiptText aria-hidden="true"/><span>Log expenses and match bank statements</span></li>
+        <li><Wallet aria-hidden="true"/><span>Set budgets and see your daily allowance</span></li>
+        <li><Users aria-hidden="true"/><span>Track who owes you for split expenses</span></li>
       </ul>
     </div>
   </main>;
@@ -181,8 +181,9 @@ function Ledger({ ledger }) {
       {tab === 'settings' && <Settings statementAiAvailable={statementAiAvailable} darkMode={darkMode} changeTheme={changeTheme} data={data} account={account} pending={pending} status={status}/>}
     </main>
     <nav className="nav" aria-label="Main navigation"><div>
-      {tabs.map(([id, label, , Icon]) => <button key={id} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>
-        <span><Icon size={20}/>{id === 'transactions' && uncategorized > 0 && <b aria-label={uncategorized + ' uncategorized'}>{uncategorized > 99 ? '99+' : uncategorized}</b>}</span>{label}
+      {tabs.map(([id, label, , Icon, shortLabel]) => <button key={id}
+        aria-label={id === 'transactions' && uncategorized ? `${label}, ${uncategorized} uncategorized` : label} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>
+        <span className="nav-icon" aria-hidden="true"><Icon size={20}/>{id === 'transactions' && uncategorized > 0 && <b>{uncategorized > 99 ? '99+' : uncategorized}</b>}</span><span className="nav-label"><span>{shortLabel}</span><span>{label}</span></span>
       </button>)}
     </div></nav>
     {editor && <TransactionEditor {...editor} rules={data.rules} settings={data.settings} close={() => setEditor(null)}/>}

@@ -20,7 +20,7 @@ export function Dialog({ title, close, children, initialFocus }) {
     initialFocus?.current?.focus();
   }, [initialFocus]);
   return <dialog aria-labelledby={titleId} ref={ref} onCancel={e => { e.preventDefault(); close(); }}>
-    <div className="dialog-inner"><div className="spread"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label="Close" onClick={close}><X size={20}/></button></div>{children}</div>
+    <div className="dialog-inner"><div className="spread dialog-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label="Close" onClick={close}><X size={20}/></button></div>{children}</div>
   </dialog>;
 }
 export function AccountForm({ onSignedIn }) {
