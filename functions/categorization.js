@@ -5,7 +5,6 @@ function merchantHint(value) {
     .replace(/[\d*#]+/g, ' ').replace(/[^\p{L}\s&.'-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
 }
 
-export const gmailAiAvailable = env => Boolean(env.GEMINI_API_KEY && env.GEMINI_GMAIL_CATEGORIZATION === 'enabled');
 
 export async function suggestCategories(env, names, rules, inputs) {
   const merchants = inputs.map(merchantHint);

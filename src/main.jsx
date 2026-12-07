@@ -109,7 +109,7 @@ function App() {
 }
 
 function Ledger({ ledger }) {
-  const [tab, setTab] = useState(() => ['restore', 'gmail'].some(key => new URLSearchParams(location.search).has(key)) ? 'settings' : 'home');
+  const [tab, setTab] = useState(() => new URLSearchParams(location.search).has('restore') ? 'settings' : 'home');
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark');
   const [filter, setFilter] = useState('all');
   const [editor, setEditor] = useState(null);

@@ -1,4 +1,3 @@
-import BankAlerts from './bank-alerts.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon, ArrowRight } from 'lucide-react';
 import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime, balancePinHash, bankReference, validBalancePin, validBalancePinSetting } from './domain.js';
@@ -423,7 +422,6 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
       </div>)}
     </section>
     <Import data={data} accountId={account.id} aiAvailable={statementAiAvailable}/>
-    <BankAlerts data={data} accountId={account.id}/>
     <section className="card stack">
       <h2>Back Tap Shortcut</h2>
       <div className="actions">

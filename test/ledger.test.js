@@ -8,11 +8,7 @@ import { onRequestPost as endSession } from '../functions/api/auth/session.js';
 import { onRequestPost as passwordAuth } from '../functions/api/auth/password.js';
 import { onRequestPost as eraseAccount } from '../functions/api/auth/account.js';
 import { onRequestPost as restoreLedger } from '../functions/api/auth/restore.js';
-import { parseBankAlert, classifyAlert } from '../functions/bank-alert.js';
-import { gmailScope, scanGmail } from '../functions/gmail-sync.js';
 import { suggestCategories } from '../functions/categorization.js';
-import { onRequestPost as manageAlerts } from '../functions/api/gmail/alerts.js';
-import { onRequestGet as connectGmail } from '../functions/api/gmail/callback.js';
 import { apply, categorize, defaults, fingerprint, merchantName, parseShortcut, transactionTime, compareTransactions, balancePinHash, validBalancePin } from '../src/domain.js';
 import { metrics, monthEnd } from '../src/finance.js';
 import { detect, mergeStatement, prepareImport, readStatement, statementDate } from '../src/importer.js';
@@ -138,29 +134,6 @@ test('parses CSV files and XLSX worksheet dates on-device', async () => {
   const [sheet] = await readStatement(new File([xlsx.write(serialBook, { bookType:'xlsx', type:'array' })], 'Serial.xlsx'));
   assert.equal(sheet.date1904, true);
   assert.equal(statementDate(sheet.rows[1][0], { ...sheet, spreadsheet: true }), '2027-03-16');
-});
-
-const bankSender = 'alerts@example-bank.in';
-function sampleBankAlert(text, { subject = 'Bank transaction alert', authenticated = true } = {}) {
-  return { internalDate: String(Date.parse(timestamp)), labelIds: ['INBOX'], payload: {
-    mimeType: 'text/plain', body: { data: Buffer.from(text).toString('base64url') },
-    headers: [{ name: 'From', value: 'Bank <' + bankSender + '>' }, { name: 'Subject', value: subject },
-      ...(authenticated ? [{ name: 'Authentication-Results', value: 'mx.google.com; dmarc=pass header.from=example-bank.in' }] : [])]
-  } };
-}
-
-test('bank alerts distinguish transactions from balances and leave dubious matches for review', () => {
-  const text = 'INR 125.00 spent at Alpha Clinic on 02-Nov-2026 at 3:30 PM. UPI Ref 123456789012. Avail Bal INR 2,000.00';
-  const alert = parseBankAlert(sampleBankAlert(text), [bankSender]);
-  assert.deepEqual([alert.date, alert.time, alert.merchant, alert.amount, alert.reference],
-    ['2026-11-02', '15:30', 'Alpha Clinic', 125, '123456789012']);
-  assert.equal(classifyAlert(alert, data()).add, true);
-  assert.equal(classifyAlert({ ...alert, authenticated: false }, data()).review, true);
-  const existing = entry('125 unknown merchant', 'existing-entry');
-  assert.equal(classifyAlert(alert, data([existing])).match.id, existing.id);
-  assert.equal(classifyAlert(alert, data([existing, { ...existing, id: 'other-entry' }])).review, true);
-  assert.equal(parseBankAlert(sampleBankAlert(text, { subject: 'OTP for your transaction' }), [bankSender]), null);
-  assert.equal(parseBankAlert(sampleBankAlert(text), ['other@example.com']), null);
 });
 
 test('Gemini receives a cleaned merchant and respects existing rules and allowed categories', async () => {
@@ -292,58 +265,16 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
     assert.equal(custom.data.settings.categoryBudgets.Healthcare, 1000);
     await request({ action: 'shortcut', id: 'clinic-item', timestamp, line: '100 clinic' });
     assert.equal((await request({ action: 'read' })).data.transactions.find(row => row.id === 'clinic-item').category, 'Healthcare');
-    const gmail = { ...env, GMAIL_CLIENT_ID: 'client', GMAIL_CLIENT_SECRET: 'client-secret',
-      GMAIL_TOKEN_SECRET: 'a'.repeat(64), LEDGER_ORIGIN: 'https://example.com' };
-    const browserCookie = '__Host-ledger_session=' + firstSession;
-    const start = await manageAlerts({ request: new Request('https://example.com/api/gmail/alerts', {
-      method: 'POST', headers: { Origin: 'https://example.com', Cookie: browserCookie },
-      body: JSON.stringify({ action: 'connect', accountId, senders: [bankSender], days: 30, consent: true })
-    }), env: gmail });
-    const oauthUrl = new URL((await start.json()).url);
-    assert.equal(oauthUrl.searchParams.get('scope'), gmailScope);
-    assert.equal(oauthUrl.searchParams.get('access_type'), 'offline');
-    const gmailCookie = start.headers.get('Set-Cookie').split(';')[0];
-    const originalFetch = globalThis.fetch;
-    try {
-      globalThis.fetch = async (input, options) => {
-        const url = new URL(input);
-        if (url.hostname === 'oauth2.googleapis.com') {
-          const params = new URLSearchParams(options.body);
-          if (params.get('grant_type') === 'authorization_code') {
-            assert.match(params.get('code_verifier'), /^[a-f0-9]{64}$/);
-            return Response.json({ access_token: 'test-access', refresh_token: 'test-refresh', scope: gmailScope });
-          }
-          assert.equal(new URLSearchParams(options.body).get('refresh_token'), 'test-refresh');
-          return Response.json({ access_token: 'test-access' });
-        }
-        assert.equal(options.headers.Authorization, 'Bearer test-access');
-        if (url.pathname.endsWith('/profile')) return Response.json({ emailAddress: 'mailbox@example.com' });
-        if (url.pathname.endsWith('/messages')) {
-          assert.match(url.searchParams.get('q'), /from:alerts@example-bank.in.*in:inbox/);
-          return Response.json({ messages: [{ id: 'abcd' }, { id: 'efab' }] });
-        }
-        return Response.json(url.pathname.endsWith('/abcd')
-          ? sampleBankAlert('INR 999 spent at Alpha Clinic on 02-Nov-2026 at 15:30')
-          : sampleBankAlert('INR 100 spent at Another Clinic on 02-Nov-2026'));
-      };
-      const callbackUrl = 'https://example.com/api/gmail/callback?code=test&state=' + oauthUrl.searchParams.get('state');
-      const mismatch = await connectGmail({
-        request: new Request(callbackUrl, { headers: { Cookie: '__Host-ledger_session=' + secondSession + '; ' + gmailCookie } }), env: gmail
-      });
-      assert.match(mismatch.headers.get('Location'), /gmail=failed/);
-      const callback = await connectGmail({
-        request: new Request(callbackUrl, { headers: { Cookie: browserCookie + '; ' + gmailCookie } }), env: gmail
-      });
-      assert.match(callback.headers.get('Location'), /gmail=connected/);
-      assert.notEqual(sqlite.prepare('SELECT refresh_token FROM ledger_gmail WHERE account_id = ?').get(accountId).refresh_token, 'test-refresh');
-      await scanGmail(gmail, accountId, true);
-      await scanGmail(gmail, accountId, true);
-      const synced = (await request({ action: 'read' })).data.transactions.filter(row => row.source === 'gmail');
-      assert.equal(synced.length, 1);
-      assert.equal(synced[0].category, 'Healthcare');
-      assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM ledger_bank_alerts WHERE state = 'pending'").get().count, 1);
-      assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM ledger_bank_alerts WHERE entry IS NULL").get().count, 1);
-    } finally { globalThis.fetch = originalFetch; }
+    const legacyEntry = { ...entry('125', 'legacy-bank-entry'), source: 'gmail' };
+    sqlite.prepare('INSERT INTO ledger_account_transactions (account_id, id, body) VALUES (?, ?, ?)')
+      .run(accountId, legacyEntry.id, JSON.stringify(legacyEntry));
+    sqlite.prepare(`INSERT INTO ledger_gmail (account_id, connection_id, mailbox_id, refresh_token, senders, since)
+      VALUES (?, 'connection', 'mailbox', 'old-token', '[]', 0)`).run(accountId);
+    sqlite.prepare(`INSERT INTO ledger_bank_alerts (account_id, id, entry, created)
+      VALUES (?, 'pending-alert', '{}', 0)`).run(accountId);
+    sqlite.exec(await readFile(new URL('../migrations/0005_remove_bank_alerts.sql', import.meta.url), 'utf8'));
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name IN ('ledger_gmail', 'ledger_bank_alerts')").get().count, 0);
+    assert.deepEqual((await request({ action: 'read' })).data.transactions.find(row => row.id === legacyEntry.id), legacyEntry);
     assert.deepEqual((await post(onRequestPost, { action: 'read', accountId: otherId }, secondSession)).data, data());
     assert.equal(validBalancePin('0123'), true);
     assert.equal(validBalancePin('123'), false);
