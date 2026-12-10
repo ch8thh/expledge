@@ -973,3 +973,40 @@ dialog::backdrop { background: var(--backdrop); }
 
 /* Keep transaction controls aligned with the page heading. */
 .layout-transactions > .stack { margin-inline: 0; max-width: 760px; }
+
+/* Welcome: align the page to the same centered workspace as the app. */
+.welcome-inner {
+  max-width: 1220px;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+}
+.welcome-hero {
+  width: 100%;
+  gap: 32px;
+  padding-block: 40px 32px;
+  justify-items: stretch;
+  text-align: left;
+}
+.welcome-intro h1, .welcome-intro p { margin-inline: 0; }
+.welcome-intro h1 { font-size: clamp(43px, 11vw, 66px); }
+.welcome-intro p { font-size: 15px; line-height: 1.55; }
+.welcome-statement { width: 100%; max-width: none; margin: 0; padding-inline: 0; }
+.welcome-features li { justify-content: flex-start; text-align: left; padding-block: 16px; }
+.welcome-footer { justify-content: flex-start; margin-top: auto; padding-block: 28px 16px; }
+@media (min-width: 731px) {
+  .welcome-inner { padding-inline: clamp(28px, 5vw, 64px); }
+  .welcome-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(48px, 8vw, 100px);
+    padding-block: clamp(64px, 10vh, 112px);
+  }
+  .welcome-intro h1 { font-size: clamp(62px, 6vw, 86px); }
+  .welcome-intro p { font-size: 16px; }
+  .welcome-statement { padding: 0; }
+  .welcome-features { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .welcome-features li { align-items: flex-start; padding: 22px 24px 12px 0; }
+  .welcome-features li + li { border-top: 0; border-left: 1px solid var(--welcome-rule); padding-left: 24px; }
+}
