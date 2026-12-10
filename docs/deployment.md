@@ -23,3 +23,16 @@ Set the Cloudflare Pages secret `GEMINI_API_KEY` to enable suggestions. Use a pr
 ## Retire an existing Gmail integration
 
 After deploying the updated Pages app, remove the old `ledger-gmail-sync` Worker and its schedule, remove the Gmail-specific secrets from Pages, and revoke the old Google OAuth client if it was dedicated to Expledge. Then apply migration `0005_remove_bank_alerts.sql` using the D1 migrations command above. It deletes stored connection tokens and unprocessed alerts. Previously saved transactions remain available.
+
+## Vercel website with Cloudflare D1
+
+The Vercel deployment uses Vercel Functions as a guarded gateway to the separate Cloudflare Worker in `workers/api.js`. The Worker uses a D1 binding and reuses the existing account API. User accounts remain separated by account ID in the shared database. The original Pages app can continue operating independently.
+
+1. For a preview, create a separate D1 database, update a copy of `wrangler.api.jsonc` with its name and ID, and apply the migrations. Do not point an experimental preview at production data.
+2. Create a 64-character lowercase hexadecimal gateway secret with `openssl rand -hex 32`. Keep it private and never commit it. Set it on the Worker as `EXPLEDGE_GATEWAY_SECRET` using `wrangler secret put --config <worker-config>`.
+3. Deploy the Worker with `EXPLEDGE_PUBLIC_ORIGIN` set to the exact HTTPS origin of the corresponding Vercel deployment (no trailing slash). This setting must use a stable domain, not a deployment-specific preview URL.
+4. Configure the same origin and gateway secret in Vercel as `EXPLEDGE_PUBLIC_ORIGIN` and `EXPLEDGE_GATEWAY_SECRET`, and set `EXPLEDGE_API_ORIGIN` to the Worker's HTTPS origin. Store the gateway secret as a Vercel secret; never expose it through a `VITE_` variable. Use separate secrets, Worker, and database for preview and production.
+5. Build with `npm run build` and publish `dist`. The Vercel Functions under `api/` forward only the required headers to the Worker. Configure a production domain before deploying production and use the exact domain for both origin settings. Changing domains requires updating both.
+6. Verify signup, login, account isolation, sync, imports, Shortcuts and deletion on the isolated preview. Reinstall the app and update iPhone Shortcut URLs for the new origin. Browser storage and sessions do not automatically transfer between domains.
+
+Vercel Functions have request and response size limits. Expledge parses statement files on-device, but large imports and very large account sync responses may exceed Vercel's limits. See the [Vercel function limits](https://vercel.com/docs/functions/limitations) before relying on large histories.

@@ -7,7 +7,7 @@ The **Log Expense** Shortcut asks for **Amount → Category → Optional note**,
 1. In Files, create **On My iPhone → Expledge**. Keep the files below private.
 Existing Shortcuts use the **Ledger** folder and filenames; keep them to preserve queued entries.
 
-2. In Expledge, go to **Settings & Rules → Back Tap Shortcut → Create pairing code**. In a temporary setup Shortcut, use **Get Contents of URL** to POST JSON to `https://ledger-expense-tracker.pages.dev/api/auth/shortcut` with Text fields `action` = `redeem` and `code` = the pairing code. Redeem it within ten minutes.
+2. In Expledge, go to **Settings & Rules → Back Tap Shortcut → Create pairing code**. In a temporary setup Shortcut, use **Get Contents of URL** to POST JSON to `https://expledge.vercel.app/api/auth/shortcut` with Text fields `action` = `redeem` and `code` = the pairing code. Redeem it within ten minutes.
 3. Convert the response to a dictionary and check that `ok` is true. Save the full dictionary as JSON text in **Ledger → ledger-pairing.json** and **Ledger → ledger-categories.json**. To save each file, use **Get Text from Input**, **Set Name**, and **Save File** with **Ask Where to Save** off. The pairing file holds the device token. The categories file is refreshed after each successful upload.
 4. If **ledger-outbox.txt** does not exist in the same folder, create it by saving a **Text** action containing one space. If you already have an outbox for this Expledge account, keep it. The server still understands older queued entries.
 
@@ -30,7 +30,7 @@ Existing Shortcuts use the **Ledger** folder and filenames; keep them to preserv
    | `note` | Text | Note |
 
 7. Use **Get Text from Input** on the Dictionary, then **Base64 Encode** with line breaks set to **None**. Create a **Text** action with literal `v2:` immediately followed by the encoded result. Use **Append to Text File** to append that line to **Ledger → ledger-outbox.txt**, with **Make New Line** on. Save the entry before any network request.
-8. Read **ledger-outbox.txt** as **Queue**. POST JSON to `https://ledger-expense-tracker.pages.dev/api/ledger` with Text fields `action` = `shortcutBatch`, `token` = **Token**, and `queue` = **Queue**.
+8. Read **ledger-outbox.txt** as **Queue**. POST JSON to `https://expledge.vercel.app/api/ledger` with Text fields `action` = `shortcutBatch`, `token` = **Token**, and `queue` = **Queue**.
 9. If the response dictionary’s `ok` is true, replace the outbox with a single space and overwrite **ledger-categories.json** with the response dictionary as JSON text. Keep **ledger-pairing.json** for the token. If the upload fails, keep the outbox so the next run can retry. Avoid overlapping Shortcut runs.
 10. Run **Log Expense** once in the Shortcuts editor. Allow access to the local Expledge folder and the Expledge site if iOS asks. Then assign the Shortcut to either trigger below.
 

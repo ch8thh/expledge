@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import gatewayWorker from '../workers/api.js';
+import { proxy as vercelProxy } from '../lib/vercel-proxy.js';
 import { DatabaseSync } from 'node:sqlite';
 import { onRequestPost } from '../functions/api/ledger.js';
 import { onRequestPost as pairShortcut } from '../functions/api/auth/shortcut.js';
@@ -229,6 +231,29 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
   assert.equal((await post(onRequestPost, { action: 'read' }, secondSession)).ok, false);
   const request = body => post(onRequestPost, { token: paired.token, ...body });
   try {
+    // The Vercel gateway must preserve sessions and account isolation without exposing the Worker.
+    const publicOrigin = 'https://expledge.vercel.app';
+    const workerOrigin = 'https://expledge-api.example.workers.dev';
+    const gatewaySecret = 'a'.repeat(64);
+    const gatewayEnv = { ...env, EXPLEDGE_GATEWAY_SECRET: gatewaySecret, EXPLEDGE_PUBLIC_ORIGIN: publicOrigin };
+    const proxyEnv = { EXPLEDGE_GATEWAY_SECRET: gatewaySecret, EXPLEDGE_PUBLIC_ORIGIN: publicOrigin, EXPLEDGE_API_ORIGIN: workerOrigin };
+    const throughGateway = (path, body, cookie = '', origin = publicOrigin) => vercelProxy(new Request(publicOrigin + path, {
+      method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie, 'x-vercel-forwarded-for': '203.0.113.7', 'cf-connecting-ip': '192.0.2.4' },
+      body: JSON.stringify(body)
+    }), proxyEnv, (url, options) => gatewayWorker.fetch(new Request(url, options), gatewayEnv));
+    assert.equal((await gatewayWorker.fetch(new Request(workerOrigin + '/api/auth/session'), gatewayEnv)).status, 404);
+    const gatewayLogin = await throughGateway('/api/auth/password', { action: 'login', username: 'first', password });
+    assert.equal(gatewayLogin.status, 200);
+    const gatewayCookie = gatewayLogin.headers.get('set-cookie')?.split(';')[0];
+    assert.ok(gatewayCookie?.startsWith('__Host-ledger_session='));
+    const gatewayRead = await throughGateway('/api/ledger', { action: 'read', accountId }, gatewayCookie);
+    assert.ok((await gatewayRead.json()).ok);
+    const crossAccount = await throughGateway('/api/ledger', { action: 'read', accountId: otherId }, gatewayCookie);
+    assert.equal(crossAccount.status, 409);
+    const crossOrigin = await throughGateway('/api/ledger', { action: 'read', accountId }, gatewayCookie, 'https://attacker.example');
+    assert.equal(crossOrigin.status, 403);
+    const noSecret = await vercelProxy(new Request(publicOrigin + '/api/auth/session', { headers: { 'x-vercel-forwarded-for': '203.0.113.7' } }), { ...proxyEnv, EXPLEDGE_GATEWAY_SECRET: '' });
+    assert.equal(noSecret.status, 503);
     assert.equal((await request({ action: 'shortcut', token: 'wrong' })).ok, false);
     assert.deepEqual((await request({ action: 'read' })).data, data());
     const batch = { action: 'shortcutBatch', queue: 'first-item|' + timestamp + '|1200/4 f dinner\nsecond-item|' + timestamp + '|+500 pocket money' };

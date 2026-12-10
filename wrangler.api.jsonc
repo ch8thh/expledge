@@ -1,0 +1,20 @@
+{
+  "name": "expledge-api",
+  "main": "workers/api.js",
+  "compatibility_date": "2026-11-11",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "d1_databases": [
+    {
+      "binding": "LEDGER_DB",
+      "database_name": "ledger-expense-tracker-v2",
+      "database_id": "07b219b4-6ca8-4fd1-8e3a-4530d63cf0fd"
+    }
+  ],
+  "vars": {
+    "EXPLEDGE_PUBLIC_ORIGIN": "https://expledge.vercel.app"
+  },
+  "workers_dev": true,
+  "preview_urls": false
+}
