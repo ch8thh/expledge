@@ -16,7 +16,8 @@ export async function onRequestPost({ request, env }) {
     return json({ error: signup ? 'Use a 3–30 character username and a password of 12–128 characters.' : 'Incorrect username or password.' }, 400);
   }
   const limited = () => json({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
-  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  const ip = env.EXPLEDGE_GATEWAY_MODE ? request.headers.get('x-expledge-client-ip') : (request.headers.get('CF-Connecting-IP') || 'local');
+  if (!ip) return json({ error: 'Account service is unavailable.' }, 503);
   try {
     if (!await allowAttempt(db, signup ? 'signup-ip' : 'login-ip', ip, signup ? 8 : 30, 900)) return limited();
     if (!signup && !await allowAttempt(db, 'login-account', username, 10, 900)) return limited();

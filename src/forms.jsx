@@ -29,6 +29,7 @@ export function Dialog({ title, close, children, initialFocus }) {
 }
 export function AccountForm({ onSignedIn }) {
   const [signup, setSignup] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(event) {
@@ -57,13 +58,19 @@ export function AccountForm({ onSignedIn }) {
         minLength={3} maxLength={30} pattern={'[A-Za-z0-9][A-Za-z0-9_.\\-]{2,29}'} required/>
     </Field>
     <Field name="Password">
-      <input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'}
-        minLength={signup ? 12 : undefined} maxLength={128} required/>
+      <div className="password-field">
+        <input name="password" type={showPassword ? 'text' : 'password'} autoComplete={signup ? 'new-password' : 'current-password'}
+          minLength={signup ? 12 : undefined} maxLength={128} required/>
+        <button type="button" className="password-visibility" aria-label={showPassword ? 'Hide password' : 'Show password'}
+          aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>
+          {showPassword ? <EyeOff size={20} aria-hidden="true"/> : <Eye size={20} aria-hidden="true"/>}
+        </button>
+      </div>
     </Field>
     {signup && <p className="muted">Use at least 12 characters for your password. Read our <a href="#privacy">privacy information</a> before creating an account.</p>}
     {error && <p role="alert" className="danger">{error}</p>}
     <button className="button primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}<ArrowRight size={18} aria-hidden="true"/></button>
-    <button type="button" className="text-button" disabled={busy} onClick={() => { setError(''); setSignup(value => !value); }}>
+    <button type="button" className="text-button" disabled={busy} onClick={() => { setError(''); setShowPassword(false); setSignup(value => !value); }}>
       {signup ? <>Already have an account? <strong>Log in</strong></> : <>New to Expledge? <strong>Create an account</strong></>}
     </button>
   </form>;
