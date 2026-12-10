@@ -2,7 +2,7 @@
 
 Expledge is a personal expense tracker for spending in Indian rupees. Log purchases, reconcile bank statements, and see how much you can spend for the rest of the month. Install it as a web app on Android or iOS.
 
-[Open Expledge](https://ledger-expense-tracker.pages.dev/) · [Install on mobile](#install-on-mobile) · [Run locally](#local-development) · [Deploy on Cloudflare](docs/deployment.md)
+[Open Expledge](https://expledge.vercel.app/) · [Install on mobile](#install-on-mobile) · [Run locally](#local-development) · [Deployment](docs/deployment.md)
 
 ## Features
 
@@ -16,13 +16,13 @@ Expledge is a personal expense tracker for spending in Indian rupees. Log purcha
 
 ### Android
 
-1. Open [Expledge](https://ledger-expense-tracker.pages.dev/) in Chrome.
+1. Open [Expledge](https://expledge.vercel.app/) in Chrome.
 2. Tap **More (⋮) → Install and create shortcut → Install**. Depending on the Chrome version, the menu may say **Install app**. Open Expledge from the launcher and log in. [Chrome’s web app installation instructions](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid)
 3. Use **New transaction** on Home to log an expense.
 
 ### iPhone and iPad
 
-1. Open [Expledge](https://ledger-expense-tracker.pages.dev/) in Safari.
+1. Open [Expledge](https://expledge.vercel.app/) in Safari.
 2. Tap **Share → Add to Home Screen**. Enable **Open as Web App** if shown, then tap **Add**.
 3. Launch Expledge from the Home Screen and log in. On a compatible iPhone, [set up Log Expense](docs/iphone-shortcuts.md) to open the three prompts with Back Tap or the Action Button.
 
@@ -62,8 +62,8 @@ npx wrangler pages dev dist
 
 ## Architecture
 
-React and Vite power the installable frontend. Cloudflare Pages Functions handle sessions and sync, and D1 stores each account’s transactions, rules, and settings. The web app and iPhone Shortcut each queue unsynced transactions for retry.
+React and Vite power the installable frontend. Vercel serves the app and forwards account requests to a Cloudflare Worker; Cloudflare D1 stores each account’s transactions, rules, and settings. The web app and iPhone Shortcut each queue unsynced transactions for retry.
 
-- [Cloudflare deployment and optional Gemini integration](docs/deployment.md)
+- [Deployment and optional Gemini integration](docs/deployment.md)
 - [Balance calculations, split expenses, and statement reconciliation](docs/spending-and-imports.md)
 - [Product brief](PRODUCT.md) and [design system](DESIGN.md)

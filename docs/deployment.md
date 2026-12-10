@@ -20,10 +20,6 @@ Use **Settings & Rules → Import bank statement → Review import → Review ca
 
 Set the Cloudflare Pages secret `GEMINI_API_KEY` to enable suggestions. Use a project whose service terms permit processing this data. Do not use Gemini's unpaid tier for personal financial data. `GEMINI_MODEL` optionally overrides the default.
 
-## Retire an existing Gmail integration
-
-After deploying the updated Pages app, remove the old `ledger-gmail-sync` Worker and its schedule, remove the Gmail-specific secrets from Pages, and revoke the old Google OAuth client if it was dedicated to Expledge. Then apply migration `0005_remove_bank_alerts.sql` using the D1 migrations command above. It deletes stored connection tokens and unprocessed alerts. Previously saved transactions remain available.
-
 ## Vercel website with Cloudflare D1
 
 The Vercel deployment uses Vercel Functions as a guarded gateway to the separate Cloudflare Worker in `workers/api.js`. The Worker uses a D1 binding and reuses the existing account API. User accounts remain separated by account ID in the shared database. The original Pages app can continue operating independently.
