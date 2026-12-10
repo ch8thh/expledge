@@ -28,20 +28,17 @@ export function MonthlyBudget({ m, settings, openSplits }) {
         <Progress value={m.spent} total={m.budget} name="Monthly budget used"/>
         <div className="spread"><span>{inr(m.spent)} spent</span><span>{inr(m.budget)} monthly limit</span></div>
       </div> : <p>Set a monthly budget to calculate your daily allowance.</p>}
-      <a className="button entry-save" href="#spending-limits">{m.budget ? 'Edit spending limits' : 'Set monthly budget'}</a>
-    </section>
-    <div className="dispatch-detail stack">
-      <section className="card stack">
-        <h2>Budget progress</h2>
-        {m.budget ? <>
-          <div className="spread muted"><span><strong className="bright">{inr(m.spent)}</strong> of {inr(m.budget)}</span><strong className={tone(utilization)}>{Math.round(utilization * 100)}%</strong></div>
-          <div className="budget-detail"><div><span>{m.remaining < 0 ? 'Over budget' : 'Remaining'}</span><strong>{inr(Math.abs(m.remaining))}</strong></div></div>
-        </> : <p className="muted">Set a monthly limit to see your remaining budget and daily allowance.</p>}
+      {m.budget > 0 && <div className="budget-progress stack">
+        <div className="spread"><h2>Budget progress</h2><strong className={tone(utilization)}>{Math.round(utilization * 100)}%</strong></div>
+        <div className="spread muted"><span><strong className="bright">{inr(m.spent)}</strong> of {inr(m.budget)} spent</span><span>{m.remaining < 0 ? 'Over budget' : 'Remaining'}: <strong className="bright">{inr(Math.abs(m.remaining))}</strong></span></div>
         {Object.entries(settings.categoryBudgets).filter(([, limit]) => limit > 0).map(([name, limit]) => {
           const actual = m.breakdown.find(item => item.name === name)?.value || 0;
           return <div className="stack tight" key={name}><div className="spread muted"><span>{name}</span><span>{inr(actual)} / {inr(limit)}</span></div><Progress value={actual} total={limit} name={name}/></div>;
         })}
-      </section>
+      </div>}
+      <a className="button entry-save" href="#spending-limits">{m.budget ? 'Edit spending limits' : 'Set monthly budget'}</a>
+    </section>
+    <div className="dispatch-detail stack">
       <section className="card stack">
         <div className="spread"><h2>End-of-month forecast</h2><TrendingUp size={18} className="muted"/></div>
         <strong className="big">{inr(m.forecast)}</strong>

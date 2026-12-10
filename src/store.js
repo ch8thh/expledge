@@ -29,7 +29,7 @@ const subscribe = listener => {
 function publish(save = false) {
   if (save && account) {
     try { localStorage.setItem(storageKey(account.id), JSON.stringify(state)); }
-    catch { status = 'Device storage is full or unavailable. Keep Ledger open until changes sync.'; }
+    catch { status = 'Device storage is full or unavailable. Keep Expledge open until changes sync.'; }
   }
   snapshot = { account, checking, statementAiAvailable, syncing: running,
     data: state.queue.reduce(apply, state.data), pending: state.queue.length, status };
@@ -61,7 +61,7 @@ async function request(action, operation, accountId) {
     setAccount(null);
     throw new Error('Your session changed. Sign in again to sync.');
   }
-  if (!result.ok) throw new Error(result.error || 'Could not sync Ledger.');
+  if (!result.ok) throw new Error(result.error || 'Could not sync Expledge.');
   return result.data;
 }
 
@@ -79,7 +79,7 @@ export async function sync() {
   const startingGeneration = generation;
   try {
     const response = await fetchWithTimeout('/api/auth/session', { cache: 'no-store' }, 15000);
-    if (!response.ok) throw new Error('Could not check your Ledger session.');
+    if (!response.ok) throw new Error('Could not check your Expledge session.');
     const auth = await response.json();
     if (startingGeneration !== generation || signingOut) return;
     setAccount(auth.account);
@@ -104,7 +104,7 @@ export async function sync() {
     if (signingOut) return;
     checking = false;
     status = ['SyntaxError','AbortError','TimeoutError','TypeError'].includes(error.name)
-      ? 'Ledger is unavailable. Try again when you’re online.' : error.message;
+      ? 'Expledge is unavailable. Try again when you’re online.' : error.message;
     publish();
   } finally {
     running = false;
@@ -131,7 +131,7 @@ export async function signOut() {
 }
 
 export async function deleteAccount(password) {
-  if (!account || signingOut) throw new Error('Log in to Ledger first.');
+  if (!account || signingOut) throw new Error('Log in to Expledge first.');
   const accountId = account.id;
   signingOut = true;
   try {

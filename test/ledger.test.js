@@ -17,6 +17,13 @@ const timestamp = '2026-11-02T10:00:00.000Z';
 const entry = (text, id = 'expense-01', time = timestamp) => parseShortcut(text, id, time, []);
 const data = (transactions = [], settings = {}) => ({ transactions, settings: { ...defaults, ...settings }, rules: [] });
 
+test('statement import rejects files over 10 MB before reading them', async () => {
+  for (const name of ['statement.csv', 'statement.xlsx']) {
+    const file = { name, size: 10 * 1024 * 1024 + 1, text() { throw Error('must not read'); }, arrayBuffer() { throw Error('must not read'); } };
+    await assert.rejects(readStatement(file), /too large/i);
+  }
+});
+
 test('shorthand, INR splits, credits, and Indian calendar date', () => {
   for (const [line, type, category] of [['150 f lunch','debit','Food'],['400 p','debit','Petrol'],['120 t auto','debit','Travel'],['250','debit','Uncategorized'],['+5000 pocket money','credit','Uncategorized'],['5000 c','credit','Uncategorized']]) {
     const row = entry(line);
@@ -314,6 +321,22 @@ test('D1 isolates accounts, pairs Shortcuts once, and safely replays overlapping
         v2({ id: 'invalid-category', amount: 15, category: 'Unknown custom category' })
     })).ok, false);
     assert.ok(!(await request({ action: 'shortcutCategories' })).categories.includes('Aborted category'));
+    const deletedHealth = await request({ action: 'mutate', operation: { deleteCategory: 'healthcare' } });
+    assert.ok(deletedHealth.ok);
+    assert.equal(deletedHealth.data.transactions.find(row => row.id === 'custom-item').category, 'Uncategorized');
+    assert.equal(deletedHealth.data.transactions.find(row => row.id === 'clinic-item').category, 'Uncategorized');
+    assert.ok(!deletedHealth.data.rules.some(rule => rule.category === 'Healthcare'));
+    assert.equal(deletedHealth.data.settings.categoryBudgets.Healthcare, undefined);
+    assert.ok(!(await request({ action: 'shortcutCategories' })).categories.includes('Healthcare'));
+    assert.ok((await createCategory('Healthcare')).data.settings.customCategories.includes('Healthcare'));
+    assert.equal((await request({ action: 'mutate', operation: { deleteCategory: 'Uncategorized' } })).ok, false);
+    const deletedFood = await request({ action: 'mutate', operation: { deleteCategory: 'Food' } });
+    assert.ok(deletedFood.ok);
+    assert.ok(!(await request({ action: 'shortcutCategories' })).categories.includes('Food'));
+    await request({ action: 'shortcut', id: 'food-deleted', timestamp, line: '100 f lunch' });
+    assert.equal((await request({ action: 'read' })).data.transactions.find(row => row.id === 'food-deleted').category, 'Uncategorized');
+    assert.ok((await createCategory('food')).ok);
+    assert.ok((await request({ action: 'shortcutCategories' })).categories.includes('Food'));
     assert.ok((await post(pairShortcut, { action: 'revoke' })).ok);
     assert.equal((await request(batch)).ok, false);
     assert.ok((await post(endSession, {})).ok);

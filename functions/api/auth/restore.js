@@ -4,7 +4,7 @@ import { equalHash } from '../../password.js';
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ error: 'Invalid request origin.' }, 403);
   const account = await session(request, env);
-  if (!account) return json({ error: 'Log in to Ledger first.' }, 401);
+  if (!account) return json({ error: 'Log in to Expledge first.' }, 401);
   const body = await request.json().catch(() => null);
   if (body?.accountId !== account.id) return json({ error: 'Your session changed.' }, 409);
   const code = typeof body.code === 'string' ? body.code.trim() : '';
@@ -29,5 +29,5 @@ export async function onRequestPost({ request, env }) {
     db.prepare(`INSERT INTO ledger_account_restore (id, account_id) SELECT 1, ? WHERE ${empty} AND ${unclaimed}`).bind(id, id)
   ]);
   return updated.meta.changes === 1 ? json({ ok: true })
-    : json({ error: 'Restore requires an unused code and a new Ledger account.' }, 409);
+    : json({ error: 'Restore requires an unused code and a new Expledge account.' }, 409);
 }

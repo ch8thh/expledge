@@ -18,7 +18,10 @@ const presets = [
   ['Federal', ['transaction date','particulars','withdrawals','deposits']],
   ['Canara', ['tran date','particulars','debit','credit']]
 ];
+export const MAX_STATEMENT_BYTES = 10 * 1024 * 1024;
+
 export async function readStatement(file) {
+  if (file.size > MAX_STATEMENT_BYTES) throw new Error('Statement is too large. Choose a file smaller than 10 MB.');
   if (/\.xlsx$/i.test(file.name)) {
     const xlsx = await import('xlsx');
     const workbook = xlsx.read(await file.arrayBuffer(), { cellDates: true });
@@ -141,7 +144,7 @@ export function prepareImport(matrix, line, columns, data, newestFirst, now = ne
     const row = {
       id: crypto.randomUUID(), timestamp: now.toISOString(), date: key,
       time: statementTime(cells[time], true) ?? statementTime(cells[date]), type: dr ? 'debit' : 'credit',
-      amount: round(dr || cr), bankReference: bankReference(rawNarration), myShareAmount: null, ...categorize(rawNarration, data.rules), rawNarration,
+      amount: round(dr || cr), bankReference: bankReference(rawNarration), myShareAmount: null, ...categorize(rawNarration, data.rules, data.settings), rawNarration,
       source: 'statement', isOutlier: false, isPendingSplit: false
     };
     row.hash = fingerprint(row);

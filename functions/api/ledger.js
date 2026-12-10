@@ -2,7 +2,7 @@ import { apply, cleanCategoryName, defaults, normalize, parseShortcut, resolveCa
 
 import { identity, json as send, sameOrigin, session } from '../auth.js';
 
-const retry = () => send({ ok: false, retry: true, error: 'Ledger sync is unavailable. Changes stay queued.' }, 503);
+const retry = () => send({ ok: false, retry: true, error: 'Expledge sync is unavailable. Changes stay queued.' }, 503);
 
 function shortcutOperation(body, data, deleted) {
   let entries = [body];
@@ -37,7 +37,8 @@ function shortcutOperation(body, data, deleted) {
       }
       rows.push(result.row);
     } else if (typeof entry.line === 'string') {
-      rows.push(parseShortcut(entry.line, entry.id, time.toISOString(), data.rules));
+      const row = parseShortcut(entry.line, entry.id, time.toISOString(), data.rules);
+      rows.push({ ...row, category: resolveCategory(settings, row.category) || 'Uncategorized' });
     } else {
       throw new Error('Missing Shortcut entry.');
     }
@@ -52,6 +53,8 @@ function browserOperation(operation, data, deleted) {
     data.transactions.some(row => row.id === operation.deleteExpense && row.type === 'debit') ? operation.deleteExpense : undefined
   );
   if (deleteTransaction != null && typeof deleteTransaction !== 'string') throw new Error('Invalid transaction ID.');
+  const deleteCategory = cleanCategoryName(operation.deleteCategory);
+  if (operation.deleteCategory != null && (!validCategoryName(deleteCategory) || normalize(deleteCategory) === normalize('Uncategorized'))) throw new Error('Cannot delete that category.');
   const addCategory = cleanCategoryName(operation.addCategory);
   if (operation.addCategory != null && !validCategoryName(addCategory)) throw new Error('Invalid category name.');
   const settings = data.settings;
@@ -87,7 +90,7 @@ function browserOperation(operation, data, deleted) {
       .map(([name, amount]) => [resolveCategory(settings, name), amount])
       .filter(([name]) => name)) }
     : operation.settings;
-  return { ...operation, settings: updates, addCategory, deleteTransaction, rule, rows: activeRows, newCredits };
+  return { ...operation, settings: updates, addCategory, deleteCategory, deleteTransaction, rule, rows: activeRows, newCredits };
 }
 
 async function readLedger(db, accountId) {
@@ -148,7 +151,7 @@ export async function onRequestPost({ request, env }) {
   try {
     if (!shortcut && !sameOrigin(request)) return send({ ok: false, error: 'Invalid request origin.' }, 403);
     const account = shortcut ? await identity(env.LEDGER_DB, body.token, 'shortcut') : await session(request, env);
-    if (!account) return send({ ok: false, error: shortcut ? 'Pair this Shortcut in Ledger Settings.' : 'Sign in to Ledger.' }, 401);
+    if (!account) return send({ ok: false, error: shortcut ? 'Pair this Shortcut in Expledge Settings.' : 'Sign in to Expledge.' }, 401);
     if (!shortcut && body.accountId !== account.id) return send({ ok: false, error: 'Your session changed.' }, 409);
     if (body.action === 'shortcutCategories') {
       const row = await env.LEDGER_DB.prepare('SELECT settings FROM ledger_accounts WHERE id = ?').bind(account.id).first();
@@ -156,7 +159,7 @@ export async function onRequestPost({ request, env }) {
     }
     for (let attempt = 0; attempt < 4; attempt++) {
       const current = await readLedger(env.LEDGER_DB, account.id);
-      if (!current) return send({ ok: false, error: 'Sign in to Ledger.' }, 401);
+      if (!current) return send({ ok: false, error: 'Sign in to Expledge.' }, 401);
       const { version, data, deleted } = current;
       if (body.action === 'read') return send({ ok: true, data });
       let operation;

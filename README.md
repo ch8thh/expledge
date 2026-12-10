@@ -1,14 +1,14 @@
-# Ledger
+# Expledge
 
-Ledger is a personal expense tracker for spending in Indian rupees. Log purchases, reconcile bank statements, and see how much you can spend for the rest of the month. Install it as a web app on Android or iOS.
+Expledge is a personal expense tracker for spending in Indian rupees. Log purchases, reconcile bank statements, and see how much you can spend for the rest of the month. Install it as a web app on Android or iOS.
 
-[Open Ledger](https://ledger-expense-tracker.pages.dev/) · [Install on mobile](#install-on-mobile) · [Run locally](#local-development) · [Deploy on Cloudflare](docs/deployment.md)
+[Open Expledge](https://ledger-expense-tracker.pages.dev/) · [Install on mobile](#install-on-mobile) · [Run locally](#local-development) · [Deploy on Cloudflare](docs/deployment.md)
 
 ## Features
 
 - **Transactions and budgets.** Log expenses, income, self-transfers, and split payments. Set monthly and category limits, track recurring bills, and see your safe daily allowance and month-end forecast.
 - **Spending analytics.** Browse by month and see category totals, daily trends, top merchants, and six months of cash flow.
-- **Bank statement import.** Import CSV or XLSX files on your device. Ledger preserves transaction dates, recognizes common Indian bank formats, and flags possible duplicates. Optional Gemini suggestions help categorize unfamiliar merchants.
+- **Bank statement import.** Import CSV or XLSX files on your device. Expledge preserves transaction dates, recognizes common Indian bank formats, and flags possible duplicates. Optional Gemini suggestions help categorize unfamiliar merchants.
 - **Quick entry on iPhone.** Log an expense through Back Tap or the Action Button using separate prompts for amount, category, and an optional note.
 - **Account controls.** Sign in with a username and password, set your own four-digit PIN to reveal the balance, and manage custom categories, rules, and dark mode.
 
@@ -16,15 +16,15 @@ Ledger is a personal expense tracker for spending in Indian rupees. Log purchase
 
 ### Android
 
-1. Open [Ledger](https://ledger-expense-tracker.pages.dev/) in Chrome.
-2. Tap **More (⋮) → Install and create shortcut → Install**. Depending on the Chrome version, the menu may say **Install app**. Open Ledger from the launcher and log in. [Chrome’s web app installation instructions](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid)
+1. Open [Expledge](https://ledger-expense-tracker.pages.dev/) in Chrome.
+2. Tap **More (⋮) → Install and create shortcut → Install**. Depending on the Chrome version, the menu may say **Install app**. Open Expledge from the launcher and log in. [Chrome’s web app installation instructions](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid)
 3. Use **New transaction** on Home to log an expense.
 
 ### iPhone and iPad
 
-1. Open [Ledger](https://ledger-expense-tracker.pages.dev/) in Safari.
+1. Open [Expledge](https://ledger-expense-tracker.pages.dev/) in Safari.
 2. Tap **Share → Add to Home Screen**. Enable **Open as Web App** if shown, then tap **Add**.
-3. Launch Ledger from the Home Screen and log in. On a compatible iPhone, [set up Log Expense](docs/iphone-shortcuts.md) to open the three prompts with Back Tap or the Action Button.
+3. Launch Expledge from the Home Screen and log in. On a compatible iPhone, [set up Log Expense](docs/iphone-shortcuts.md) to open the three prompts with Back Tap or the Action Button.
 
 [Apple’s Home Screen instructions](https://support.apple.com/guide/iphone/iph42ab2f3a7/ios)
 

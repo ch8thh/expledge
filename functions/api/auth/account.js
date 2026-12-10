@@ -4,7 +4,7 @@ import { allowAttempt, equalHash, hashPassword, validPassword } from '../../pass
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return json({ ok: false, error: 'Invalid request origin.' }, 403);
   const account = await session(request, env);
-  if (!account) return json({ ok: false, error: 'Log in to Ledger first.' }, 401);
+  if (!account) return json({ ok: false, error: 'Log in to Expledge first.' }, 401);
   const body = await request.json().catch(() => null);
   if (body?.accountId !== account.id) return json({ ok: false, error: 'Your session changed.' }, 409);
   if (!validPassword(body.password)) return json({ ok: false, error: 'Enter your account password.' }, 400);
@@ -20,7 +20,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     const token = cookieValue(request, '__Host-ledger_session');
-    if (!validToken(token)) return json({ ok: false, error: 'Log in to Ledger first.' }, 401);
+    if (!validToken(token)) return json({ ok: false, error: 'Log in to Expledge first.' }, 401);
     const id = account.id;
     const live = `EXISTS (SELECT 1 FROM ledger_credentials WHERE digest = ? AND account_id = ?
       AND kind = 'session' AND expires > unixepoch())`;

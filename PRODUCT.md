@@ -8,20 +8,20 @@ web
 
 ## Users
 
-Ledger is for individuals who track personal spending and bank balances in Indian rupees. Ledger is a mobile-first progressive web app for Android and iOS. Android and iOS users can install Ledger from their browser. On compatible iPhones, Back Tap or the Action Button can launch the Log Expense Shortcut.
+Expledge is for individuals who track personal spending and bank balances in Indian rupees. Expledge is a mobile-first progressive web app for Android and iOS. Android and iOS users can install Expledge from their browser. On compatible iPhones, Back Tap or the Action Button can launch the Log Expense Shortcut.
 
 ## Product Purpose
 
-Ledger helps users record purchases as they happen, reconcile them against bank statements, and see how much they can spend for the rest of the month. It brings together bank balance, monthly and category budgets, upcoming bills, and money owed from split expenses.
+Expledge helps users record purchases as they happen, reconcile them against bank statements, and see how much they can spend for the rest of the month. It brings together bank balance, monthly and category budgets, upcoming bills, and money owed from split expenses.
 
 ## Positioning
 
-Ledger combines quick mobile expense entry with on-device import of Indian bank statements. Users can capture a purchase on either platform and reconcile it later against the bank’s record.
+Expledge combines quick mobile expense entry with on-device import of Indian bank statements. Users can capture a purchase on either platform and reconcile it later against the bank’s record.
 
 ## Operating Context
 
 - Users can log entries in the web app or through an Apple Shortcut. Both paths queue unsynced entries. The Shortcut uses a file-backed outbox and preserves entry IDs and timestamps on retry.
-- Cloudflare D1 stores transactions, rules, and settings. Users create a Ledger account with a username and password, then sync data to their own account. The Log Expense Shortcut uses a one-time pairing code to obtain an account-scoped logging credential.
+- Cloudflare D1 stores transactions, rules, and settings. Users create a Expledge account with a username and password, then sync data to their own account. The Log Expense Shortcut uses a one-time pairing code to obtain an account-scoped logging credential.
 - Users can recalibrate against their actual bank balance and review suggested matches when importing CSV or XLSX statements. Imports support common Indian bank formats and allow manual column mapping.
 
 ## Capabilities and Constraints

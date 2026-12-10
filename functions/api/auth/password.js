@@ -55,7 +55,7 @@ export async function onRequestPost({ request, env }) {
     response.headers.append('Set-Cookie', sessionCookie(token, lifetime));
     return response;
   } catch (error) {
-    console.warn('Ledger password authentication failed', error.name);
+    console.warn('Expledge password authentication failed', error.name);
     return json({ error: 'Account service is unavailable. Try again shortly.' }, 503);
   }
 }

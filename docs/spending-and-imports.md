@@ -1,4 +1,4 @@
-## How Ledger counts money
+## How Expledge counts money
 
 - Balance uses full debits and credits after the last calibration. Manual calibration captures a same-day time cutoff for manual and Shortcut entries. A statement balance is treated as the closing balance on the latest dated row. Same-day statement rows are assumed included in a manually calibrated balance because common exports omit posting times. When importing a statement with multiple accounts, opt out of closing-balance calibration if the value covers only one account.
 - Monthly spending and category limits use the user's share of split debits. A repayment credit closes a pending split automatically when exactly one earlier split matches the full outstanding amount and normalized payee. For different names, partial repayments, or ambiguous matches, edit the split and turn off **Pending settlement** once paid.

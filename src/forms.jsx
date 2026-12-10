@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon, ArrowRight } from 'lucide-react';
-import { categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime, balancePinHash, bankReference, validBalancePin, validBalancePinSetting } from './domain.js';
+import { categories, categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime, balancePinHash, bankReference, validBalancePin, validBalancePinSetting } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
 import { commit, deleteAccount, signOut, sync } from './store.js';
@@ -8,8 +8,13 @@ import { commit, deleteAccount, signOut, sync } from './store.js';
 export function Field({ name, children }) {
   return <label className="field"><span>{name}</span>{children}</label>;
 }
-export function Category({ value, onChange, options, disabled }) {
-  return <select value={value} disabled={disabled} onChange={e => onChange(e.target.value)}>{options.map(name => <option key={name}>{name}</option>)}</select>;
+export function Category({ value, onChange, options, disabled, onCreate }) {
+  let createValue = '__create_category__';
+  while (options.includes(createValue)) createValue += '_';
+  return <select value={value} disabled={disabled} onChange={e => e.target.value === createValue ? onCreate?.() : onChange(e.target.value)}>
+    {options.map(name => <option key={name}>{name}</option>)}
+    {onCreate && <option value={createValue}>+ Add category</option>}
+  </select>;
 }
 export function Dialog({ title, close, children, initialFocus }) {
   const ref = useRef(null);
@@ -40,13 +45,13 @@ export function AccountForm({ onSignedIn }) {
       if (!result.ok) throw new Error(result.error);
       await onSignedIn();
     } catch (error) {
-      setError(error instanceof SyntaxError || error instanceof TypeError ? 'Unable to reach Ledger. Try again.' : error.message);
+      setError(error instanceof SyntaxError || error instanceof TypeError ? 'Unable to reach Expledge. Try again.' : error.message);
     } finally {
       setBusy(false);
     }
   }
   return <form key={String(signup)} className="stack account-form" onSubmit={submit}>
-    <h1>{signup ? 'Create your account' : 'Log in to Ledger'}</h1>
+    <h1>{signup ? 'Create your account' : 'Log in to Expledge'}</h1>
     <Field name="Username">
       <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
         minLength={3} maxLength={30} pattern={'[A-Za-z0-9][A-Za-z0-9_.\\-]{2,29}'} required/>
@@ -55,11 +60,11 @@ export function AccountForm({ onSignedIn }) {
       <input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'}
         minLength={signup ? 12 : undefined} maxLength={128} required/>
     </Field>
-    {signup && <p className="muted">Use at least 12 characters for your password.</p>}
+    {signup && <p className="muted">Use at least 12 characters for your password. Read our <a href="#privacy">privacy information</a> before creating an account.</p>}
     {error && <p role="alert" className="danger">{error}</p>}
     <button className="button primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}<ArrowRight size={18} aria-hidden="true"/></button>
     <button type="button" className="text-button" disabled={busy} onClick={() => { setError(''); setSignup(value => !value); }}>
-      {signup ? <>Already have an account? <strong>Log in</strong></> : <>New to Ledger? <strong>Create an account</strong></>}
+      {signup ? <>Already have an account? <strong>Log in</strong></> : <>New to Expledge? <strong>Create an account</strong></>}
     </button>
   </form>;
 }
@@ -77,7 +82,7 @@ function RestoreLedger({ accountId }) {
         body: JSON.stringify({ accountId, code: new FormData(form).get('code') })
       });
       const result = await response.json();
-      setMessage(result.ok ? 'Previous ledger restored.' : result.error);
+      setMessage(result.ok ? 'Previous data restored.' : result.error);
       if (result.ok) { form.reset(); await sync(); }
     } catch {
       setMessage('Restore is unavailable. Try again shortly.');
@@ -86,9 +91,9 @@ function RestoreLedger({ accountId }) {
     }
   }
   return <form className="card stack" onSubmit={restore}>
-    <h2>Restore previous ledger</h2>
+    <h2>Restore previous data</h2>
     <Field name="Restore code"><input name="code" type="password" maxLength={64} required autoComplete="off"/></Field>
-    <button className="button subtle" disabled={busy}>Restore ledger</button>
+    <button className="button subtle" disabled={busy}>Restore data</button>
     {message && <p role="status">{message}</p>}
   </form>;
 }
@@ -103,14 +108,17 @@ export function TransactionForm({ row, initialType, rules, settings, onSaved, on
   const [type, setType] = useState(row?.type || initialType || 'debit');
   const [merchant, setMerchant] = useState(row?.merchant || '');
   const [category, setCategory] = useState(row?.category || '');
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [newCategory, setNewCategory] = useState('');
+  const [newCategoryError, setNewCategoryError] = useState('');
   const [split, setSplit] = useState(row?.myShareAmount != null);
   const [outlier, setOutlier] = useState(row?.isOutlier || false);
   const [pending, setPending] = useState(row?.isPendingSplit ?? true);
   const [learn, setLearn] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const classified = categorize(merchant, rules);
-  const selected = category || classified.category;
+  const classified = categorize(merchant, rules, settings);
+  const selected = resolveCategory(settings, category) || classified.category;
   function submit(event) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -164,8 +172,19 @@ export function TransactionForm({ row, initialType, rules, settings, onSaved, on
         <Field name="Amount (₹)"><input name="amount" inputMode="decimal" type="number" min=".01" step=".01" required defaultValue={row?.amount} placeholder={inline ? '0.00' : undefined}/></Field>
         <Field name="Type"><select value={type} onChange={e => setType(e.target.value)}><option value="debit">Expense</option><option value="credit">Credit</option><option value="self_transfer">Self-transfer</option></select></Field>
         <Field name="Merchant or payee"><input value={merchant} onChange={e => setMerchant(e.target.value)} placeholder="e.g. Zomato" maxLength={180}/></Field>
-        <Field name="Category"><Category options={categoryNames(settings)} value={selected} onChange={setCategory}/></Field>
+        <Field name="Category"><Category options={categoryNames(settings)} value={selected} onChange={setCategory} onCreate={() => { setCreatingCategory(true); setNewCategoryError(''); }}/></Field>
       </div>
+      {creatingCategory && <div className="stack">
+        <Field name="New category name"><input value={newCategory} maxLength={CATEGORY_NAME_LIMIT} autoFocus aria-invalid={Boolean(newCategoryError)} onChange={event => { setNewCategory(event.target.value); setNewCategoryError(''); }}/></Field>
+        {newCategoryError && <p role="alert" className="danger">{newCategoryError}</p>}
+        <div className="actions"><button className="button subtle" type="button" onClick={() => {
+          const name = cleanCategoryName(newCategory);
+          if (!validCategoryName(name)) { setNewCategoryError('Enter a name with at least one letter or number.'); return; }
+          if (resolveCategory(settings, name)) { setNewCategoryError('A category with that name already exists.'); return; }
+          const canonical = categories.find(item => normalize(item) === normalize(name)) || name;
+          commit({ addCategory: canonical }); setCategory(canonical); setNewCategory(''); setCreatingCategory(false);
+        }}>Create category</button><button className="button subtle" type="button" onClick={() => { setCreatingCategory(false); setNewCategoryError(''); }}>Cancel</button></div>
+      </div>}
       {inline ? <details className="transaction-details">
         <summary>More details</summary>
         <div className="stack">{extraFields}{expenseOptions}</div>
@@ -314,14 +333,14 @@ function DeleteAccount() {
     setBusy(true);
     setError('');
     try { await deleteAccount(password); }
-    catch (error) { setError(error instanceof TypeError ? 'Could not reach Ledger. Try again online.' : error.message); }
+    catch (error) { setError(error instanceof TypeError ? 'Could not reach Expledge. Try again online.' : error.message); }
     finally { setBusy(false); }
   }
   return <>
     <button className="button delete-expense" type="button" onClick={() => { setError(''); setOpen(true); }}>Delete account</button>
     {open && <Dialog title="Delete your account" close={() => { if (!busy) setOpen(false); }}>
       <form className="stack" onSubmit={confirm}>
-        <p>This permanently deletes your Ledger account, its transactions, budgets and rules, and disconnects your Back Tap Shortcuts.</p>
+        <p>This permanently deletes your Expledge account, its transactions, budgets and rules, and disconnects your Back Tap Shortcuts.</p>
         <Field name="Account password"><input name="password" type="password" autoComplete="current-password" required disabled={busy}/></Field>
         {error && <p role="alert" className="danger">{error}</p>}
         <div className="actions">
@@ -366,6 +385,7 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
   const [pairing, setPairing] = useState(false);
   const [editRule, setEditRule] = useState(null);
   const [categoryError, setCategoryError] = useState('');
+  const [categoryToDelete, setCategoryToDelete] = useState(null);
   const options = categoryNames(settings);
   function createCategory(event) {
     event.preventDefault();
@@ -402,10 +422,11 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
   }
   return <div className="settings-grid">
     <section className="card stack">
-      <h2>Custom categories</h2>
-      {settings.customCategories?.length > 0 && <ul className="custom-categories">
-        {settings.customCategories.map(name => <li className="chip" key={name}>{name}</li>)}
-      </ul>}
+      <h2>Manage categories</h2>
+      <p className="muted">Delete a category to move its transactions to Uncategorized and remove its budget and rules.</p>
+      <ul className="category-management">
+        {options.filter(name => name !== 'Uncategorized').map(name => <li key={name}><span>{name}</span><button className="icon-button" type="button" aria-label={'Delete ' + name + ' category'} onClick={() => setCategoryToDelete(name)}><Trash2 size={17} aria-hidden="true"/></button></li>)}
+      </ul>
       <form className="stack" onSubmit={createCategory}>
         <Field name="Category name"><input name="category" placeholder="e.g. Healthcare" required maxLength={CATEGORY_NAME_LIMIT}
           aria-invalid={Boolean(categoryError)} onChange={() => setCategoryError('')}/></Field>
@@ -414,8 +435,9 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
       </form>
     </section>
     <section className="card stack">
-      <div className="spread"><h2>Categorization rules</h2><button className="text-button" onClick={() => setEditRule({ keyword: '', category: 'Food', cleanMerchantName: '' })}>Add rule</button></div>
+      <h2>Categorization rules</h2>
       {!rules.length && <p className="muted">Built-in keywords are active. Add a rule here or from Uncategorized triage.</p>}
+      <button className="text-button" type="button" onClick={() => setEditRule({ keyword: '', category: 'Food', cleanMerchantName: '' })}>Add rule</button>
       {rules.map(rule => <div key={rule.keyword} className="spread">
         <button className="text-button" onClick={() => setEditRule({ ...rule, original: rule.keyword })}>{rule.keyword}</button><span className="muted">{rule.category}</span>
         <button className="icon-button" aria-label={'Remove ' + rule.keyword} onClick={() => commit({ removeRule: rule.keyword })}><Trash2 size={16}/></button>
@@ -450,6 +472,17 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
         <DeleteAccount/>
       </div>
     </section>
+    <nav className="settings-links" aria-label="About Expledge">
+      <span>Expledge</span>
+      <a href="#about">About</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    {categoryToDelete && <Dialog title="Delete category" close={() => setCategoryToDelete(null)}>
+      <div className="stack"><p>Delete {categoryToDelete}? Its transactions will move to Uncategorized, and its budget and categorization rules will be removed.</p>
+        <div className="actions"><button type="button" className="button subtle" onClick={() => setCategoryToDelete(null)}>Cancel</button><button type="button" className="button delete-expense" onClick={() => { commit({ deleteCategory: categoryToDelete }); setCategoryToDelete(null); }}>Delete category</button></div>
+      </div>
+    </Dialog>}
     {editRule && <Dialog title="Categorization rule" close={() => setEditRule(null)}>
       <form className="stack" onSubmit={e => {
         e.preventDefault();
@@ -584,7 +617,7 @@ function Import({ data, accountId, aiAvailable }) {
   }
   return <div className="stack">
     <section className="card stack">
-      <h2>Import bank statement</h2><p className="muted">Upload a CSV or XLSX file. The app reads the file on this device.</p>
+      <h2>Import bank statement</h2><p className="muted">Choose a CSV or XLSX file up to 10 MB. The file is read on this device; transactions you import are synced to your account.</p>
       <label className="file-drop"><UploadCloud size={24}/><span>{busy ? 'Reading statement…' : 'Choose statement'}</span><input type="file" accept=".xlsx,.csv" onChange={pick} disabled={busy}/></label>
       {message && <p role="status">{message}</p>}
     </section>

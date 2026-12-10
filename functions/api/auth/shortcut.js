@@ -21,7 +21,7 @@ export async function onRequestPost({ request, env }) {
     ]);
     if (created.meta.changes !== 1) return json({ ok: false, error: 'Pairing code is expired or already used.' }, 400);
     const account = await identity(db, token, 'shortcut');
-    if (!account) return json({ ok: false, error: 'This Ledger account is unavailable.' }, 401);
+    if (!account) return json({ ok: false, error: 'This Expledge account is unavailable.' }, 401);
     const row = await db.prepare('SELECT settings FROM ledger_accounts WHERE id = ?').bind(account.id).first();
     return json({ ok: true, token, ...shortcutCategoryPicker(JSON.parse(row.settings)) });
   }

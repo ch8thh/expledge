@@ -21,7 +21,7 @@ const sampleWeeks = [1450, 2160, 1820, 2990];
 const sampleTotal = sampleWeeks.reduce((total, amount) => total + amount, 0);
 
 function Brand() {
-  return <div className="brand"><img className="brand-mark" src="/ledger-statement-mark.svg" width="34" height="34" alt=""/>Ledger</div>;
+  return <div className="brand"><img className="brand-mark" src="/expledge-statement-mark.svg" width="34" height="34" alt=""/>Expledge</div>;
 }
 
 function SpendingPreview() {
@@ -51,13 +51,14 @@ function SpendingPreview() {
 }
 
 function SignedOut({ ledger }) {
-  const [accountPage, setAccountPage] = useState(() => location.hash === '#account');
+  const [page, setPage] = useState(() => location.hash.slice(1));
+  const accountPage = page === 'account';
   const heading = useRef(null);
   const navigated = useRef(false);
   useEffect(() => {
     function onHashChange() {
       navigated.current = true;
-      setAccountPage(location.hash === '#account');
+      setPage(location.hash.slice(1));
     }
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -67,9 +68,47 @@ function SignedOut({ ledger }) {
       window.scrollTo(0, 0);
       heading.current?.focus({ preventScroll: true });
     }
-  }, [accountPage]);
+  }, [page]);
 
-  if (accountPage) return <main className="welcome-account" id="account" ref={heading} tabIndex={-1} aria-label="Ledger account">
+  if (page === 'privacy' || page === 'about' || page === 'contact') return <main className="welcome-account info-page" ref={heading} tabIndex={-1}>
+    <header className="welcome-header"><Brand/><a className="account-back" href={ledger.account ? "#settings" : "#welcome"}><ArrowLeft size={16} aria-hidden="true"/>{ledger.account ? "Back to settings" : "Back to welcome"}</a></header>
+    <article className="info-content">
+      {page === 'about' ? <>
+        <header className="info-intro">
+          <p className="info-label">About Expledge</p>
+          <h1>A clearer view of your money.</h1>
+          <p>Expledge brings your everyday spending, budgets and bank statements together in one place. Built for tracking in Indian rupees, it helps you see where your money goes and plan what comes next.</p>
+        </header>
+        <div className="info-body">
+          <section><h2>Know where it goes</h2><p>Record expenses, income and transfers as they happen. Use categories and rules to keep transactions organized, and track what others owe you from shared expenses.</p></section>
+          <section><h2>Make room for what matters</h2><p>Set monthly and category budgets, keep recurring bills in view, and see a daily spending allowance and month-end forecast. Spending trends, merchant summaries and cash-flow history help you understand the bigger picture.</p></section>
+          <section><h2>Make sense of statements</h2><p>Import a CSV or XLSX bank statement and review possible duplicates and matches before adding transactions. When available, optional AI suggestions can help categorize unfamiliar merchants.</p></section>
+          <section><h2>Keep up on the go</h2><p>Install Expledge on your phone and sync your account across devices. While a verified session is open, offline changes wait on your device until they can sync. On a compatible iPhone, a Shortcut lets you log an expense with Back Tap or the Action Button.</p></section>
+        </div>
+        <footer className="info-end"><p>Want to know how your information is handled?</p><a href="#privacy">Read the privacy notice <ArrowRight size={16} aria-hidden="true"/></a></footer>
+      </> : page === 'contact' ? <>
+        <header className="info-intro"><p className="info-label">Get in touch</p><h1>Contact</h1><p>Questions, feedback or need a hand? Get in touch by email.</p></header>
+        <div className="info-body"><section className="contact-details"><h2>Chaithanya K N</h2><p><a href="mailto:chaithanyakn1122@gmail.com">chaithanyakn1122@gmail.com</a></p></section></div>
+      </> : <>
+        <header className="info-intro">
+          <p className="info-label">Privacy notice</p>
+          <h1>Your data, explained.</h1>
+          <p>This notice explains what Expledge stores, how your information is used, and what happens when you delete your account.</p>
+        </header>
+        <div className="info-body">
+          <section><h2>Information you provide</h2><p>Your account contains a username and a salted password hash; your password is not stored as readable text. Expledge also stores the transactions, balances, budgets, categories, rules and settings you enter or import.</p></section>
+          <section><h2>How your information is used</h2><p>Your account data is used to provide the app: to sign you in, show your spending and budgets, and sync your information across devices. A session cookie keeps you signed in.</p></section>
+          <section><h2>Bank statements and AI suggestions</h2><p>CSV and XLSX statement files are read on your device. When you choose to import transactions, their details are synced to your account. If the optional AI feature is available and you request suggestions, cleaned merchant names and category labels are sent to Google Gemini for categorization.</p></section>
+          <section><h2>Where information is stored</h2><p>Account data is stored in Cloudflare D1. A local copy of your data and pending edits is also kept in your browser for offline use. Signing out leaves the local copy on that device so pending edits can resume after you sign in again. Someone with access to your device or browser storage may be able to read it.</p></section>
+          <section><h2>Deleting your account</h2><p>In Settings, choose Delete account to remove your account data and disconnect Shortcuts. The local copy on the device used for deletion is also cleared. Copies on other devices are not automatically removed; clear the site data on each of those devices.</p></section>
+          <section><h2>Questions about privacy</h2><p>If you have questions about your information or this notice, please visit the <a href="#contact">contact page</a>.</p></section>
+        </div>
+        <footer className="info-end"><p>Learn more about the app and what it does.</p><a href="#about">About Expledge <ArrowRight size={16} aria-hidden="true"/></a></footer>
+      </>}
+    </article>
+  </main>;
+
+  if (accountPage) return <main className="welcome-account" id="account" ref={heading} tabIndex={-1} aria-label="Expledge account">
     <div className="account-atmosphere" aria-hidden="true"/>
     <header className="welcome-header">
       <Brand/>
@@ -99,17 +138,25 @@ function SignedOut({ ledger }) {
         <li><Wallet aria-hidden="true"/><span>Set budgets and see your daily allowance</span></li>
         <li><Users aria-hidden="true"/><span>Track who owes you for split expenses</span></li>
       </ul>
+      <footer className="welcome-footer"><a href="#about">About</a><a href="#privacy">Privacy</a><a href="#contact">Contact</a></footer>
     </div>
   </main>;
 }
 
 function App() {
   const ledger = useLedger();
-  return ledger.account ? <Ledger key={ledger.account.id} ledger={ledger}/> : <SignedOut ledger={ledger}/>;
+  const [page, setPage] = useState(() => location.hash.slice(1));
+  useEffect(() => {
+    const updatePage = () => setPage(location.hash.slice(1));
+    window.addEventListener('hashchange', updatePage);
+    return () => window.removeEventListener('hashchange', updatePage);
+  }, []);
+  const informationPage = ['about', 'privacy', 'contact'].includes(page);
+  return ledger.account && !informationPage ? <Expledge key={ledger.account.id} ledger={ledger}/> : <SignedOut ledger={ledger}/>;
 }
 
-function Ledger({ ledger }) {
-  const [tab, setTab] = useState(() => new URLSearchParams(location.search).has('restore') ? 'settings' : 'home');
+function Expledge({ ledger }) {
+  const [tab, setTab] = useState(() => location.hash === '#settings' || new URLSearchParams(location.search).has('restore') ? 'settings' : 'home');
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark');
   const [filter, setFilter] = useState('all');
   const [editor, setEditor] = useState(null);
@@ -125,7 +172,7 @@ function Ledger({ ledger }) {
   function changeTheme(next) {
     setDarkMode(next);
     document.documentElement.dataset.theme = next ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]').content = next ? '#1b161a' : '#f2ede6';
+    document.querySelector('meta[name="theme-color"]').content = next ? '#373737' : '#dfe1d8';
     try { localStorage.setItem('ledger-theme', next ? 'dark' : 'light'); } catch {}
   }
   function navigate(next) {
@@ -153,13 +200,12 @@ function Ledger({ ledger }) {
           <p role="status" className="entry-status">{savedCount > 0 && <span key={savedCount}>Transaction saved.</span>}</p>
         </section>
         <section className="home-analytics stack" aria-labelledby="home-analytics-title">
-          <div className="spread analytics-heading">
-            <h2 id="home-analytics-title">Analytics</h2>
-            <label className="field"><span>Spending month</span>
-              <select value={analytics.month} onChange={event => setSpendMonth(event.target.value === m.month ? '' : event.target.value)}>
-                {months.map(month => <option key={month} value={month}>{monthName(month)}</option>)}
-              </select>
-            </label>
+          <div className="analytics-heading"><h2 id="home-analytics-title">Analytics</h2></div>
+          <div className="analytics-month">
+            <h3 id="spending-month-title">Spending month</h3>
+            <select aria-labelledby="spending-month-title" value={analytics.month} onChange={event => setSpendMonth(event.target.value === m.month ? '' : event.target.value)}>
+              {months.map(month => <option key={month} value={month}>{monthName(month)}</option>)}
+            </select>
           </div>
           <CashflowSummary m={analytics}/>
           <Suspense fallback={<p role="status" className="muted">Loading charts…</p>}>

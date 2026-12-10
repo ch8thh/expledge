@@ -11,7 +11,7 @@ const builtin = [
 ];
 export const normalize = value => String(value ?? '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}@]+/gu, ' ').trim();
 export const CATEGORY_NAME_LIMIT = 40;
-export const categoryNames = settings => [...categories, ...(settings?.customCategories ?? [])];
+export const categoryNames = settings => [...categories.filter(name => name !== 'Uncategorized' && !(settings?.removedCategories ?? []).includes(name)), ...(settings?.customCategories ?? []).filter(name => name !== 'Uncategorized'), 'Uncategorized'];
 export const cleanCategoryName = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
 export function resolveCategory(settings, value) {
   const name = normalize(value);
@@ -58,7 +58,7 @@ export function merchantName(raw) {
     .filter(part => part && !/^(?:p2[am]|dr|cr|upi|imps|neft|rtgs|payment|paid|transfer|\d+|[-\s]+)$/i.test(part));
   return (clean[0] || 'Unknown merchant').replace(/\b[A-Z]{2,}\b/g, word => word[0] + word.slice(1).toLowerCase());
 }
-export function categorize(raw, rules) {
+export function categorize(raw, rules, settings) {
   const normalized = ' ' + normalize(raw) + ' ';
   const matchText = (text, keyword) => {
     const word = normalize(keyword);
@@ -70,7 +70,8 @@ export function categorize(raw, rules) {
   const canteen = /(?:^| )\p{L}*canteens?\d*(?= |$)/u.test(merchantText) ||
     ['cafeteria', 'food court', 'mess hall'].some(word => matchText(merchantText, word));
   const match = canteen ? 'Food' : builtin.find(([, words]) => words.split('|').some(word => matchText(merchantText, word)))?.[0];
-  return { category: rule?.category || match || 'Uncategorized', merchant: rule?.cleanMerchantName || merchantName(raw) };
+  const chosen = rule?.category || match || 'Uncategorized';
+  return { category: settings ? (resolveCategory(settings, chosen) || 'Uncategorized') : chosen, merchant: rule?.cleanMerchantName || merchantName(raw) };
 }
 export function bankReference(text) {
   const value = String(text ?? '');
@@ -162,9 +163,24 @@ export function apply(data, operation) {
     if (row.source === 'statement') known.add(row.hash);
   }
   if (operation.settings) settings = { ...settings, ...operation.settings, customCategories: settings.customCategories ?? [] };
+  const deletedCategory = resolveCategory(settings, operation.deleteCategory);
+  if (deletedCategory && deletedCategory !== 'Uncategorized') {
+    const removedKey = normalize(deletedCategory);
+    for (const row of rows.values()) {
+      if (normalize(row.category) === removedKey) rows.set(row.id, { ...row, category: 'Uncategorized' });
+    }
+    rules = rules.filter(rule => normalize(rule.category) !== removedKey);
+    const categoryBudgets = Object.fromEntries(Object.entries(settings.categoryBudgets ?? {}).filter(([name]) => normalize(name) !== removedKey));
+    settings = { ...settings, categoryBudgets,
+      customCategories: (settings.customCategories ?? []).filter(name => normalize(name) !== removedKey),
+      removedCategories: categories.includes(deletedCategory) ? [...new Set([...(settings.removedCategories ?? []), deletedCategory])] : (settings.removedCategories ?? []) };
+  }
   const customCategory = cleanCategoryName(operation.addCategory);
   if (validCategoryName(customCategory) && !resolveCategory(settings, customCategory)) {
-    settings = { ...settings, customCategories: [...(settings.customCategories ?? []), customCategory] };
+    const builtinCategory = categories.find(name => normalize(name) === normalize(customCategory));
+    settings = builtinCategory
+      ? { ...settings, removedCategories: (settings.removedCategories ?? []).filter(name => name !== builtinCategory) }
+      : { ...settings, customCategories: [...(settings.customCategories ?? []), customCategory] };
   }
   if (operation.checkpoint && operation.checkpoint.lastCalibratedDate >= (settings.lastCalibratedDate || '')) {
     settings = { ...settings, ...operation.checkpoint };

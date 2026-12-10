@@ -8,7 +8,10 @@ function merchantHint(value) {
 
 export async function suggestCategories(env, names, rules, inputs) {
   const merchants = inputs.map(merchantHint);
-  const results = merchants.map(merchant => categorize(merchant, rules).category);
+  const results = merchants.map(merchant => {
+    const category = categorize(merchant, rules).category;
+    return names.includes(category) ? category : 'Uncategorized';
+  });
   const unresolved = merchants.flatMap((name, index) => name && results[index] === 'Uncategorized' ? [{ index, name }] : []);
   if (!unresolved.length) return results;
   const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';

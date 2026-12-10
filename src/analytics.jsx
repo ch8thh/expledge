@@ -11,7 +11,7 @@ export default function Analytics({ m, historical, edit }) {
   const [category, setCategory] = useState('');
   const toggle = name => setCategory(current => current === name ? '' : name);
   return <div className="analytics-grid">
-    <section className="card stack"><h2>Spend by category</h2>
+    <section className="card stack"><h3>Spend by category</h3>
       {m.breakdown.length ? <>
         <div className="donut" aria-label="Category breakdown">
           <ResponsiveContainer width="100%" height="100%">
@@ -27,7 +27,7 @@ export default function Analytics({ m, historical, edit }) {
         </button>)}</div>
       </> : <Empty>No spending recorded this month.</Empty>}
     </section>
-    {category && <section className="stack"><div className="spread"><h2>{category}</h2><button className="text-button" onClick={() => setCategory('')}>Clear filter</button></div>
+    {category && <section className="stack"><div className="spread"><h3>{category}</h3><button className="text-button" onClick={() => setCategory('')}>Clear filter</button></div>
       <TransactionList rows={m.rows.filter(row => row.category === category && row.type === 'debit')} edit={edit}/>
     </section>}
     <Chart title="Daily spend" caption="Amber line shows average daily spend to date">
@@ -43,10 +43,10 @@ export default function Analytics({ m, historical, edit }) {
         {!historical && <Line dataKey="projected" name="Forecast" stroke="var(--chart-forecast)" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false}/>}
       </LineChart>
     </Chart>
-    <section className="card stack"><h2>Average daily spend</h2><div className="budget-detail">
+    <section className="card stack"><h3>Average daily spend</h3><div className="budget-detail average-detail">
       <div><span>Weekday</span><strong>{inr(m.weekday)}</strong></div><div><span>Weekend</span><strong>{inr(m.weekend)}</strong></div>
     </div></section>
-    <section className="card stack"><h2>Top merchants</h2>{m.merchants.length ? m.merchants.map(([name, value]) => <div key={name} className="spread"><span>{name}</span><strong>{inr(value)}</strong></div>) : <p className="muted">No merchants for this month.</p>}</section>
+    <section className="card stack"><h3>Top merchants</h3>{m.merchants.length ? m.merchants.map(([name, value]) => <div key={name} className="spread"><span>{name}</span><strong>{inr(value)}</strong></div>) : <p className="muted">No merchants for this month.</p>}</section>
     <Chart title="Six-month cashflow" caption="Green credits · red debits">
       <BarChart data={m.cashflow}><CartesianGrid stroke="var(--border)" vertical={false}/><XAxis dataKey="month" tick={axis}/><YAxis width={45} tick={axis} tickFormatter={currencyAxis}/>
         <Tooltip contentStyle={tooltip} labelStyle={{ color: 'var(--ink)' }} formatter={inr}/><Bar dataKey="credits" name="Credits" fill="var(--chart-credit)" radius={[3,3,0,0]} isAnimationActive={false}/>
@@ -56,7 +56,7 @@ export default function Analytics({ m, historical, edit }) {
   </div>;
 }
 function Chart({ title, caption, children }) {
-  return <section className="card stack"><h2>{title}</h2>{caption && <p className="muted">{caption}</p>}
+  return <section className="card stack"><h3>{title}</h3>{caption && <p className="muted">{caption}</p>}
     <div className="chart"><ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer></div>
   </section>;
 }
