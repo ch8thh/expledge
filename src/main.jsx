@@ -159,7 +159,7 @@ function App() {
     document.querySelector('meta[name="theme-color"]').content = landing || document.documentElement.dataset.theme === 'dark' ? '#373737' : '#dfe1d8';
   }, [ledger.account, informationPage]);
   if (ledger.checking && !ledger.account) return <main className="startup-screen" role="status" aria-live="polite">
-    <img src="/expledge-statement-mark.svg" alt="" width="72" height="72"/><p>Opening Expledge…</p><span className="startup-indicator" aria-hidden="true"/>
+    <img src="/expledge-statement-mark.svg" alt="" width="72" height="72"/><p>Welcome to Expledge</p><span className="startup-indicator" aria-hidden="true"/>
   </main>;
   return ledger.account && !informationPage ? <Expledge key={ledger.account.id} ledger={ledger}/> : <SignedOut ledger={ledger}/>;
 }
