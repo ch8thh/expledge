@@ -213,12 +213,14 @@ dialog::backdrop { background: var(--backdrop); }
 .entry-status:not(:empty) { margin-top: 8px; }
 .transaction-details summary { cursor: pointer; min-height: 44px; padding-block: 11px; }
 .transaction-details[open] > .stack { padding-bottom: 8px; }
-.transaction-details, .transaction-details .stack, .transaction-details .field-grid { min-width: 0; max-width: 100%; }
+.transaction-details, .transaction-details .stack, .transaction-details .field-grid { min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; }
 .transaction-details > .stack { grid-template-columns: minmax(0, 1fr); }
-.transaction-details .field-grid > .field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.transaction-details .field-grid > .field { min-width: 0; width: 100%; grid-template-columns: minmax(0, 1fr); }
 .transaction-details input:is([type=date], [type=time]) { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; -webkit-min-logical-width: 0; }
 @media (max-width: 599px) {
-  .transaction-details input:is([type=date], [type=time]) { width: 0; min-width: 100%; }
+  .transaction-details .field-grid { grid-template-columns: minmax(0, 1fr); }
+  .transaction-details .field { width: 100%; min-width: 0; }
+  .transaction-details .field > input { box-sizing: border-box; width: 100%; max-width: 100%; }
 }
 #spending-limits { scroll-margin-top: 90px; }
 .home-analytics > .spread h2 { font: 400 38px/1 var(--display); }
