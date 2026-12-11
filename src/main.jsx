@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Analytics as WebAnalytics } from '@vercel/analytics/react';
 import { CalendarDays, Cloud, House, List, Repeat, Settings2, ReceiptText, Wallet, Users, ArrowLeft, ArrowRight } from 'lucide-react';
 import { inr, metrics, monthName, monthEnd } from './finance.js';
 import { sync, useLedger } from './store.js';
@@ -99,6 +100,7 @@ function SignedOut({ ledger }) {
           <section><h2>Information you provide</h2><p>Your account contains a username and a salted password hash; your password is not stored as readable text. Expledge also stores the transactions, balances, budgets, categories, rules and settings you enter or import.</p></section>
           <section><h2>How your information is used</h2><p>Your account data is used to provide the app: to sign you in, show your spending and budgets, and sync your information across devices. A session cookie keeps you signed in.</p></section>
           <section><h2>Bank statements and AI suggestions</h2><p>CSV and XLSX statement files are read on your device. When you choose to import transactions, their details are synced to your account. If the optional AI feature is available and you request suggestions, cleaned merchant names and category labels are sent to Google Gemini for categorization.</p></section>
+          <section><h2>Website analytics</h2><p>When you visit the Vercel-hosted site, Vercel Web Analytics collects website usage information, such as page views, approximate location and device information, to help understand traffic. It does not use third-party analytics cookies. Expledge does not send your username or transaction details as analytics events. <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener noreferrer">Learn about Vercel Web Analytics privacy</a>.</p></section>
           <section><h2>Where information is stored</h2><p>Account data is stored in Cloudflare D1. When you use the Vercel-hosted site, Vercel serves the app and forwards account requests to Cloudflare. A local copy of your data and pending edits is also kept in your browser for offline use. Signing out leaves the local copy on that device so pending edits can resume after you sign in again. Someone with access to your device or browser storage may be able to read it.</p></section>
           <section><h2>Deleting your account</h2><p>In Settings, choose Delete account to remove your account data and disconnect Shortcuts. The local copy on the device used for deletion is also cleared. Copies on other devices are not automatically removed; clear the site data on each of those devices.</p></section>
           <section><h2>Questions about privacy</h2><p>If you have questions about your information or this notice, please visit the <a href="#contact">contact page</a>.</p></section>
@@ -244,7 +246,15 @@ function Expledge({ ledger }) {
     {editor && <TransactionEditor {...editor} rules={data.rules} settings={data.settings} close={() => setEditor(null)}/>}
   </div>;
 }
-createRoot(document.getElementById('root')).render(<App/>);
+function sanitizeAnalyticsEvent(event) {
+  try {
+    const url = new URL(event.url);
+    url.search = '';
+    url.hash = '';
+    return { ...event, url: url.toString() };
+  } catch { return null; }
+}
+createRoot(document.getElementById('root')).render(<><App/><WebAnalytics beforeSend={sanitizeAnalyticsEvent}/></>);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(console.error));
 }
