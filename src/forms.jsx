@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon, ArrowRight, Check } from 'lucide-react';
+import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon, ArrowRight, Check, CalendarDays } from 'lucide-react';
 import { categories, categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime, balancePinHash, bankReference, validBalancePin, validBalancePinSetting } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
@@ -112,6 +112,8 @@ export function TransactionEditor({ row, close, ...props }) {
 }
 
 export function TransactionForm({ row, initialType, rules, settings, onSaved, onDeleted, inline = false }) {
+  const dateInput = useRef(null);
+  const dateId = useId();
   const [type, setType] = useState(row?.type || initialType || 'debit');
   const [merchant, setMerchant] = useState(row?.merchant || '');
   const [category, setCategory] = useState(row?.category || '');
@@ -149,7 +151,14 @@ export function TransactionForm({ row, initialType, rules, settings, onSaved, on
   }
   const extraFields = <>
     <div className="field-grid">
-      <Field name="Date"><input name="date" type="date" max={today()} required defaultValue={row?.date || today()}/></Field>
+      <div className="field"><label className="date-label" htmlFor={dateId}>Date</label><div className="date-picker">
+        <input id={dateId} ref={dateInput} name="date" type="date" max={today()} required defaultValue={row?.date || today()}/>
+        <button className="button subtle date-picker-button" type="button" aria-label="Choose date" onClick={() => {
+          const input = dateInput.current;
+          try { if (typeof input?.showPicker === 'function') input.showPicker(); else input?.focus(); }
+          catch { input?.focus(); }
+        }}><CalendarDays size={19} aria-hidden="true"/></button>
+      </div></div>
       <Field name="Time (optional)"><input name="time" type="time" defaultValue={row ? transactionTime(row) : ''}/></Field>
     </div>
     <Field name={row?.source === 'statement' ? 'Bank narration' : 'Note'}><input name="note" defaultValue={row?.rawNarration} readOnly={row?.source === 'statement'} maxLength={600}/></Field>
