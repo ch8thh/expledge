@@ -152,6 +152,12 @@ function App() {
     return () => window.removeEventListener('hashchange', updatePage);
   }, []);
   const informationPage = ['about', 'privacy', 'contact'].includes(page);
+  useEffect(() => {
+    const landing = !ledger.account && !informationPage;
+    if (landing) document.documentElement.dataset.landing = 'true';
+    else delete document.documentElement.dataset.landing;
+    document.querySelector('meta[name="theme-color"]').content = landing || document.documentElement.dataset.theme === 'dark' ? '#373737' : '#dfe1d8';
+  }, [ledger.account, informationPage]);
   return ledger.account && !informationPage ? <Expledge key={ledger.account.id} ledger={ledger}/> : <SignedOut ledger={ledger}/>;
 }
 
