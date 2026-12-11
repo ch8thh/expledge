@@ -18,6 +18,16 @@
   <link rel="apple-touch-icon" href="/expledge-statement-180.png" />
   <link rel="manifest" href="/manifest.json" />
   <title>Expledge · Expense Tracker</title>
+  <style>
+    html, body { margin: 0; min-height: 100%; }
+    html { background: #373737; }
+    .startup-screen { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; box-sizing: border-box; background: #373737; color: #dfe1d8; font: 500 16px/1.4 system-ui, sans-serif; }
+    .startup-screen img { width: 72px; height: 72px; border-radius: 16px; }
+    .startup-screen p { margin: 0; }
+    .startup-indicator { width: 28px; height: 28px; border: 3px solid #777b73; border-top-color: #d9524e; border-radius: 50%; animation: startup-spin .8s linear infinite; }
+    @keyframes startup-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .startup-indicator { animation: none; } }
+  </style>
 </head>
-<body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+<body><div id="root"><main class="startup-screen" role="status" aria-live="polite"><img src="/expledge-statement-mark.svg" alt="" width="72" height="72"/><p>Opening Expledge…</p><span class="startup-indicator" aria-hidden="true"></span></main></div><script type="module" src="/src/main.jsx"></script></body>
 </html>
