@@ -69,4 +69,4 @@ On phones, the welcome screen places a full-width Get started link between a sho
 
 At 900px and above, the workspace uses a dark grey rail, a two-column analytics grid, and a split monthly budget layout. On smaller screens, navigation uses concise labels and sits above the bottom safe area. Content stacks, and dialogs open as bottom sheets on phones. The home page starts with transaction entry. Use single rules between activity rows and reserve a soft shadow for the sample statement.
 
-The app mark is a dark grey statement page with a folded corner and an E cut into it, on a coral field. Use it across the header, favicon, and install icons.
+The app mark is a coral statement page with a cream folded corner and E, on a dark grey field. Use it across the header, favicon, and install icons.
