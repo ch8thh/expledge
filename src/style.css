@@ -1019,3 +1019,6 @@ dialog::backdrop { background: var(--backdrop); }
 .shortcut-connected { display: flex; align-items: center; gap: 6px; color: var(--positive); font-weight: 650; }
 .shortcut-steps { margin: 0; padding-left: 1.4em; line-height: 1.6; }
 .shortcut-steps li + li { margin-top: 4px; }
+
+.shortcut-guide > summary { cursor: pointer; font-weight: 650; }
+.shortcut-guide > .stack { padding: 4px 0 12px; }
