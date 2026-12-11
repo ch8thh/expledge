@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon, ArrowRight } from 'lucide-react';
+import { X, Trash2, Cloud, UploadCloud, Eye, EyeOff, ArrowDownLeft, Moon, ArrowRight, Check } from 'lucide-react';
 import { categories, categoryNames, cleanCategoryName, resolveCategory, validCategoryName, CATEGORY_NAME_LIMIT, categorize, fingerprint, indiaTime, normalize, round, today, transactionTime, balancePinHash, bankReference, validBalancePin, validBalancePinSetting } from './domain.js';
 import { inr } from './finance.js';
 import { detect, mergeStatement, prepareImport, readStatement } from './importer.js';
@@ -385,11 +385,139 @@ export function RecurringBills({ settings }) {
   </div>;
 }
 
+function ShortcutSettings({ accountId }) {
+  const [connection, setConnection] = useState(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [clock, setClock] = useState(Date.now());
+  const [refresh, setRefresh] = useState(0);
+  const state = connection?.state;
+
+  useEffect(() => {
+    let stopped = false;
+    let timer;
+    let inFlight = false;
+    let lastState = state;
+    const controller = new AbortController();
+    async function check() {
+      if (document.hidden || stopped || inFlight) return;
+      inFlight = true;
+      try {
+        const response = await fetch('/api/auth/shortcut', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'status', accountId }), signal: controller.signal
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to check Shortcut status.');
+        if (stopped) return;
+        lastState = result.state;
+        setConnection(result);
+        setMessage('');
+        if (result.state !== 'pending') setCode('');
+        if (result.state === 'pending') timer = setTimeout(check, 5000);
+      } catch (error) {
+        if (!stopped && error.name !== 'AbortError') {
+          setMessage(error.message || 'Unable to check Shortcut status.');
+          if (!lastState || lastState === 'pending') timer = setTimeout(check, 15000);
+        }
+      } finally { inFlight = false; }
+    }
+    function visibility() {
+      clearTimeout(timer);
+      if (!document.hidden) check();
+    }
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('focus', visibility);
+    check();
+    return () => { stopped = true; clearTimeout(timer); controller.abort(); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('focus', visibility); };
+  }, [accountId, refresh]);
+
+  useEffect(() => {
+    if (state !== 'pending') return;
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [state]);
+  useEffect(() => {
+    if (state === 'pending' && connection.expiresAt * 1000 <= clock) {
+      setCode('');
+      setConnection(null);
+      setRefresh(value => value + 1);
+    }
+  }, [state, connection, clock]);
+
+  async function manage(action) {
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/auth/shortcut', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, accountId })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Shortcut pairing is unavailable.');
+      if (action === 'create') {
+        setCode(result.code);
+        setClock(Date.now());
+        setConnection({ state: 'pending', expiresAt: result.expiresAt });
+      } else {
+        setCode('');
+        setConnection({ state: 'disconnected' });
+        setConfirmDisconnect(false);
+        setMessage(action === 'cancel' ? 'Pairing code cancelled.' : 'Shortcut disconnected. Previously synced expenses remain in your account.');
+      }
+    } catch (error) {
+      setMessage(error.message || 'Shortcut pairing is unavailable.');
+    } finally {
+      setBusy(false);
+      setRefresh(value => value + 1);
+    }
+  }
+  const remaining = Math.max(0, Math.ceil(((connection?.expiresAt || 0) * 1000 - clock) / 1000));
+  return <section className="card stack" aria-labelledby="shortcut-title">
+    <h2 id="shortcut-title">Back Tap Shortcut</h2>
+    <p className={state === 'connected' ? 'shortcut-connected' : 'muted'} role="status">
+      {state === 'connected' ? <><Check size={17} aria-hidden="true"/> Connected</> : state === 'pending' ? 'Awaiting connection' : state === 'disconnected' ? 'Not connected' : 'Checking connection…'}
+    </p>
+    {state === 'connected' && <p>Your iPhone Shortcut is connected to your Expledge account.</p>}
+    {connection?.connections > 1 && <p className="muted">This account has {connection.connections} existing Shortcut connections. They will continue to work. To return to one connection, sync all offline expenses, disconnect all Shortcuts, then pair one again.</p>}
+    <div className="actions">
+      <a className="button subtle" href="https://www.icloud.com/shortcuts/846b2c10201747c7864b82a1ae60cc74" target="_blank" rel="noopener noreferrer">Install iPhone Shortcut</a>
+      {state === 'disconnected' && <button className="button subtle" type="button" disabled={busy} onClick={() => manage('create')}>Create pairing code</button>}
+      {state === 'pending' && <button className="button subtle" type="button" disabled={busy} onClick={() => manage('cancel')}>Cancel pairing code</button>}
+      {state === 'connected' && <button className="button subtle" type="button" disabled={busy} onClick={() => setConfirmDisconnect(true)}>Disconnect Shortcut</button>}
+    </div>
+    {state === 'pending' && <>
+      {code ? <><Field name="Pairing code"><input readOnly value={code} onFocus={event => event.target.select()}/></Field>
+        <button className="button subtle" type="button" onClick={async () => { try { await navigator.clipboard.writeText(code); setMessage('Pairing code copied.'); } catch { setMessage('Select and copy the pairing code above.'); } }}>Copy code</button></> :
+        <p className="muted">A code is active but cannot be shown again. Cancel it to create a new one.</p>}
+      <p className="muted">Run the installed Shortcut and enter this code.</p><p className="muted">Code expires in {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}.</p>
+    </>}
+    {message && <p role="status">{message}</p>}
+    {state !== 'connected' && <><p>Install and pair the Shortcut before logging expenses with it.</p>
+      <ol className="shortcut-steps">
+        <li>Tap Install iPhone Shortcut and follow the Apple Shortcuts setup.</li>
+        <li><strong>When asked for a storage location, select On My iPhone.</strong> Do not select iCloud Drive or an existing Expledge folder. The Shortcut creates its own folder.</li>
+        <li>Finish adding the Shortcut. Return here, create and copy a pairing code.</li>
+        <li>Run Expledge - Log Expense in Shortcuts, enter the code and allow the requested permissions.</li>
+        <li>Return here and confirm the status says Connected.</li>
+      </ol></>}
+    {state === 'connected' && <p>You can now log expenses without opening Expledge.</p>}
+    <p>For Back Tap, open iPhone Settings → Accessibility → Touch → Back Tap, choose Double Tap or Triple Tap, and assign Expledge - Log Expense. Triple Tap can reduce accidental activations.</p>
+    <p>On supported iPhones, open Settings → Action Button → Shortcut → Choose a Shortcut → Expledge - Log Expense. Both controls can use the same Shortcut.</p>
+    <p className="muted">Pairing requires internet. Later expenses are saved before upload; if offline, iOS may show a network error and the next logging attempt retries pending expenses. Avoid running multiple instances at once.</p>
+    <details><summary>Reset and re-pair</summary><p className="muted">First sync all pending expenses, especially before switching accounts. Disconnect here, then open Files → On My iPhone → Expledge (or the Expledge folder inside your chosen location). Delete expledge-pairing.json and expledge-categories.json; keep expledge-outbox.txt intact. Generate a new pairing code and run the Shortcut again. Never upload one account’s pending expenses to another. Reinstalling the Shortcut does not remove its files.</p></details>
+    {confirmDisconnect && <Dialog title="Disconnect Shortcut?" close={() => { if (!busy) setConfirmDisconnect(false); }}>
+      <div className="stack"><p>Disconnect your iPhone Shortcut? It will no longer be able to sync expenses with your Expledge account. Make sure any offline expenses have been synced before disconnecting.</p>
+        <div className="actions"><button className="button subtle" type="button" disabled={busy} onClick={() => setConfirmDisconnect(false)}>Cancel</button><button className="button delete-expense" type="button" disabled={busy} onClick={() => manage('revoke')}>Disconnect Shortcut</button></div>
+      </div>
+    </Dialog>}
+  </section>;
+}
+
 export function Settings({ darkMode, changeTheme, data, account, pending, status, statementAiAvailable }) {
   const { settings, rules } = data;
-  const [pairCode, setPairCode] = useState('');
-  const [pairMessage, setPairMessage] = useState('');
-  const [pairing, setPairing] = useState(false);
   const [editRule, setEditRule] = useState(null);
   const [categoryError, setCategoryError] = useState('');
   const [categoryToDelete, setCategoryToDelete] = useState(null);
@@ -406,25 +534,6 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
       commit({ addCategory: name });
       setCategoryError('');
       form.reset();
-    }
-  }
-  async function manageShortcut(action) {
-    setPairing(true);
-    setPairMessage('');
-    setPairCode('');
-    try {
-      const response = await fetch('/api/auth/shortcut', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, accountId: account.id })
-      });
-      const result = await response.json();
-      if (!result.ok) throw new Error(result.error);
-      if (action === 'create') setPairCode(result.code);
-      else setPairMessage('All Shortcuts disconnected.');
-    } catch (error) {
-      setPairMessage(error.message || 'Shortcut pairing is unavailable.');
-    } finally {
-      setPairing(false);
     }
   }
   return <div className="settings-grid">
@@ -451,15 +560,7 @@ export function Settings({ darkMode, changeTheme, data, account, pending, status
       </div>)}
     </section>
     <Import data={data} accountId={account.id} aiAvailable={statementAiAvailable}/>
-    <section className="card stack">
-      <h2>Back Tap Shortcut</h2>
-      <div className="actions">
-        <button className="button subtle" disabled={pairing} onClick={() => manageShortcut('create')}>Create pairing code</button>
-        <button className="button subtle" disabled={pairing} onClick={() => manageShortcut('revoke')}>Disconnect all Shortcuts</button>
-      </div>
-      {pairCode && <Field name="Pairing code · expires in 10 minutes"><input readOnly value={pairCode} onFocus={event => event.target.select()}/></Field>}
-      {pairMessage && <p role="status">{pairMessage}</p>}
-    </section>
+    <ShortcutSettings accountId={account.id}/>
     <section className="card stack" aria-labelledby="appearance-title">
       <h2 id="appearance-title">Appearance</h2>
       <label className="theme-setting">

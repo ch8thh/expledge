@@ -40,13 +40,11 @@ Expledge is a personal expense tracker for spending in Indian rupees. Log purcha
 
 ### iPhone expense shortcuts
 
-Set up **Log Expense** on a compatible iPhone to record an amount, category, and optional note using Back Tap or the Action Button. The Shortcut is built manually in the Shortcuts app; it is not a one-tap download.
+Install [Expledge - Log Expense](https://www.icloud.com/shortcuts/846b2c10201747c7864b82a1ae60cc74) on a compatible iPhone; there is no need to build it manually. During setup, select **On My iPhone** as the storage location. The Shortcut creates its own folder.
 
-1. Sign in to Expledge and open **Settings & Rules → Back Tap Shortcut → Create pairing code**.
-2. Follow the [step-by-step Shortcut setup guide](docs/iphone-shortcuts.md) to pair your account, create the Shortcut, and choose a Back Tap or Action Button trigger.
-3. Run it once and check that the expense appears in Expledge. Keep the pairing file private; use **Disconnect all Shortcuts** in settings if you need to revoke access.
+In Expledge, open **Settings & Rules → Back Tap Shortcut**, create a pairing code, then run the Shortcut and enter the code. The [setup and recovery guide](docs/iphone-shortcuts.md) covers connection status, Back Tap, Action Button, offline retry and safe re-pairing. Initial pairing needs internet; later expenses can be saved offline and retried during a subsequent logging attempt.
 
-The pairing code expires after 10 minutes. Entries that cannot upload remain on the device for a later retry.
+Existing Home Screen installations receive website updates without reinstalling the app; reopen it online and close older app windows if an update has not appeared.
 
 ## Local development
 

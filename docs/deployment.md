@@ -32,3 +32,7 @@ The Vercel deployment uses Vercel Functions as a guarded gateway to the separate
 6. Verify signup, login, account isolation, sync, imports, Shortcuts and deletion on the isolated preview. Reinstall the app and update iPhone Shortcut URLs for the new origin. Browser storage and sessions do not automatically transfer between domains.
 
 Vercel Functions have request and response size limits. Expledge parses statement files on-device, but large imports and very large account sync responses may exceed Vercel's limits. See the [Vercel function limits](https://vercel.com/docs/functions/limitations) before relying on large histories.
+
+## Updating the Shortcut integration
+
+The current Shortcut connection status uses the existing credentials table; no D1 schema migration is required. Deploy the updated Cloudflare Worker with `npx wrangler deploy --config wrangler.api.jsonc` before publishing frontend changes to Vercel. Keep the existing gateway secret and D1 binding configured. The Worker and website use the same account database and do not need data to be cleared.
