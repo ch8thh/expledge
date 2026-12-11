@@ -6,5 +6,4 @@ dist/
 .wrangler/
 .impeccable/
 
-.vercel/
 .vercel
