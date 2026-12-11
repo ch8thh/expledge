@@ -21,13 +21,16 @@
   <style>
     html, body { margin: 0; min-height: 100%; }
     html { background: #373737; }
-    .startup-screen { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; box-sizing: border-box; background: #373737; color: #dfe1d8; font: 500 16px/1.4 system-ui, sans-serif; }
-    .startup-screen img { width: 72px; height: 72px; border-radius: 16px; }
-    .startup-screen p { margin: 0; }
-    .startup-indicator { width: 28px; height: 28px; border: 3px solid #dfe1d8; border-top-color: #d9524e; border-radius: 50%; animation: startup-spin .8s linear infinite; }
-    @keyframes startup-spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .startup-indicator { animation: none; } }
+    .startup-screen { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; box-sizing: border-box; padding: max(32px, env(safe-area-inset-top)) 24px max(32px, env(safe-area-inset-bottom)); overflow: hidden; background: #373737; color: #dfe1d8; text-align: center; }
+    .startup-content { display: grid; justify-items: center; width: min(100%, 420px); }
+    .startup-screen img { width: 80px; height: 80px; border-radius: 18px; }
+    .startup-screen h1 { margin: 22px 0 0; font: 400 clamp(42px, 9vw, 58px)/1 var(--display, Georgia, serif); letter-spacing: -.025em; }
+    .startup-screen p { margin: 12px 0 0; font: 400 14px/1.5 Chivo, system-ui, sans-serif; }
+    .startup-indicator { position: relative; width: 72px; height: 2px; overflow: hidden; margin-top: 28px; background: #dfe1d8; }
+    .startup-indicator::after { content: ""; position: absolute; inset: 0; background: #d9524e; transform-origin: left; animation: startup-load 1.6s ease-in-out infinite; }
+    @keyframes startup-load { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    @media (prefers-reduced-motion: reduce) { .startup-indicator::after { animation: none; transform: scaleX(.45); } }
   </style>
 </head>
-<body><div id="root"><main class="startup-screen" role="status" aria-live="polite"><img src="/expledge-statement-mark.svg" alt="" width="72" height="72"/><p>Welcome to Expledge</p><span class="startup-indicator" aria-hidden="true"></span></main></div><script type="module" src="/src/main.jsx"></script></body>
+<body><div id="root"><main class="startup-screen" role="status" aria-live="polite"><div class="startup-content"><img src="/expledge-statement-mark.svg" alt="" width="80" height="80"/><h1>Welcome to Expledge.</h1><p>Your money, in view.</p><span class="startup-indicator" aria-hidden="true"></span></div></main></div><script type="module" src="/src/main.jsx"></script></body>
 </html>
