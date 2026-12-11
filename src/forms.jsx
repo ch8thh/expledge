@@ -495,18 +495,20 @@ function ShortcutSettings({ accountId }) {
       <p className="muted">Run the installed Shortcut and enter this code.</p><p className="muted">Code expires in {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}.</p>
     </>}
     {message && <p role="status">{message}</p>}
-    {state !== 'connected' && <><p>Install and pair the Shortcut before logging expenses with it.</p>
+    {state === 'connected' && <p>You can now log expenses without opening Expledge.</p>}
+    <details className="shortcut-guide"><summary>Shortcut setup guide</summary><div className="stack">
+      <p>Install and pair the Shortcut before logging expenses with it.</p>
       <ol className="shortcut-steps">
         <li>Tap Install iPhone Shortcut and follow the Apple Shortcuts setup.</li>
         <li><strong>When asked for a storage location, select On My iPhone.</strong> Do not select iCloud Drive or an existing Expledge folder. The Shortcut creates its own folder.</li>
         <li>Finish adding the Shortcut. Return here, create and copy a pairing code.</li>
         <li>Run Expledge - Log Expense in Shortcuts, enter the code and allow the requested permissions.</li>
         <li>Return here and confirm the status says Connected.</li>
-      </ol></>}
-    {state === 'connected' && <p>You can now log expenses without opening Expledge.</p>}
+      </ol>
     <p>For Back Tap, open iPhone Settings → Accessibility → Touch → Back Tap, choose Double Tap or Triple Tap, and assign Expledge - Log Expense. Triple Tap can reduce accidental activations.</p>
     <p>On supported iPhones, open Settings → Action Button → Shortcut → Choose a Shortcut → Expledge - Log Expense. Both controls can use the same Shortcut.</p>
     <p className="muted">Pairing requires internet. Later expenses are saved before upload; if offline, iOS may show a network error and the next logging attempt retries pending expenses. Avoid running multiple instances at once.</p>
+    </div></details>
     <details><summary>Reset and re-pair</summary><p className="muted">First sync all pending expenses, especially before switching accounts. Disconnect here, then open Files → On My iPhone → Expledge (or the Expledge folder inside your chosen location). Delete expledge-pairing.json and expledge-categories.json; keep expledge-outbox.txt intact. Generate a new pairing code and run the Shortcut again. Never upload one account’s pending expenses to another. Reinstalling the Shortcut does not remove its files.</p></details>
     {confirmDisconnect && <Dialog title="Disconnect Shortcut?" close={() => { if (!busy) setConfirmDisconnect(false); }}>
       <div className="stack"><p>Disconnect your iPhone Shortcut? It will no longer be able to sync expenses with your Expledge account. Make sure any offline expenses have been synced before disconnecting.</p>
