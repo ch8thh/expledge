@@ -1015,3 +1015,7 @@ dialog::backdrop { background: var(--backdrop); }
   .welcome-features li { align-items: flex-start; padding: 22px 24px 12px 0; }
   .welcome-features li + li { border-top: 0; border-left: 1px solid var(--welcome-rule); padding-left: 24px; }
 }
+
+.shortcut-connected { display: flex; align-items: center; gap: 6px; color: var(--positive); font-weight: 650; }
+.shortcut-steps { margin: 0; padding-left: 1.4em; line-height: 1.6; }
+.shortcut-steps li + li { margin-top: 4px; }

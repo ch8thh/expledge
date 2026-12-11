@@ -237,5 +237,5 @@ function Expledge({ ledger }) {
 }
 createRoot(document.getElementById('root')).render(<App/>);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js').catch(console.error));
+  window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(console.error));
 }
