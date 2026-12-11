@@ -92,6 +92,7 @@
   --category-7: #bdb1b0;
   --category-8: #b4b9af;
 }
+html[data-landing] { background: #373737; }
 body { margin: 0; font-size: 14px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 29px; font-weight: 720; letter-spacing: -.035em; line-height: 1.15; }
@@ -212,6 +213,8 @@ dialog::backdrop { background: var(--backdrop); }
 .entry-status:not(:empty) { margin-top: 8px; }
 .transaction-details summary { cursor: pointer; min-height: 44px; padding-block: 11px; }
 .transaction-details[open] > .stack { padding-bottom: 8px; }
+.transaction-details, .transaction-details .stack, .transaction-details .field-grid { min-width: 0; max-width: 100%; }
+.transaction-details input:is([type=date], [type=time]) { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
 #spending-limits { scroll-margin-top: 90px; }
 .home-analytics > .spread h2 { font: 400 38px/1 var(--display); }
 .analytics-grid { display: grid; gap: 13px; min-width: 0; }

@@ -2,7 +2,7 @@
   "id": "/", "name": "Expledge Expense Tracker", "short_name": "Expledge",
   "description": "Your personal spending, balance and budgets in INR.",
   "start_url": "/", "scope": "/", "display": "standalone",
-  "background_color": "#dfe1d8", "theme_color": "#dfe1d8",
+  "background_color": "#373737", "theme_color": "#373737",
   "icons": [
     {"src": "/expledge-statement-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
     {"src": "/expledge-statement-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
