@@ -71,3 +71,7 @@ React and Vite power the installable frontend. Vercel serves the app and forward
 - [Deployment and optional Gemini integration](docs/deployment.md)
 - [Balance calculations, split expenses, and statement reconciliation](docs/spending-and-imports.md)
 - [Product brief](PRODUCT.md) and [design system](DESIGN.md)
+
+## License
+
+Licensed under the [MIT License](LICENSE).
